@@ -1,0 +1,60 @@
+{
+  "features": [
+    {
+      "id": "feat-001",
+      "name": "Project Setup",
+      "description": "Scaffold the Flutter project, set up Riverpod/go_router/dio dependencies, and establish the feature-first folder structure (see docs/ARCHITECTURE.md)",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-201",
+      "name": "Event List Screen",
+      "description": "Implement EventListScreen (F1): category/region/status filters, infinite scroll, pull-to-refresh, wired to GET /events",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-202",
+      "name": "Event Detail & Booking Link",
+      "description": "Implement EventDetailScreen (F2): detail info, source attribution, booking-provider selection bottom sheet, external deep link via url_launcher",
+      "dependencies": ["feat-201"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-203",
+      "name": "Map Explore Screen",
+      "description": "Implement MapExploreScreen (F3): google_maps_flutter integration, viewport-based re-query (debounced), marker clustering, synced bottom list",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-204",
+      "name": "Curation Screens",
+      "description": "Implement CurationListScreen and CurationDetailScreen (F4)",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-205",
+      "name": "AI Assistant Screen",
+      "description": "Implement AIAssistantScreen (F5): text-question chat UI, camera/gallery-based photo description, loading/error state handling",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-206",
+      "name": "Daily Pick Popup",
+      "description": "Implement DailyPickDialog (F6): fetch GET /daily-pick on app start, cap to once per day using a locally stored last-shown date",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    }
+  ]
+}

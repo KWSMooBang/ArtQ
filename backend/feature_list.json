@@ -1,0 +1,60 @@
+{
+  "features": [
+    {
+      "id": "feat-001",
+      "name": "Project Setup",
+      "description": "Scaffold the FastAPI project, wire up PostgreSQL+PostGIS/Redis, and set up docker-compose for local development. Follows the directory structure in docs/ARCHITECTURE.md",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-101",
+      "name": "External Data Sync Pipeline",
+      "description": "Implement KOPIS/Culture Portal integration clients, normalization mappers, and the dedupe/upsert sync batch job (see docs/EXTERNAL_INTEGRATIONS.md)",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-102",
+      "name": "Events List/Detail API",
+      "description": "Implement GET /events, GET /events/{id} (F1, F2). Includes Venue/Event models, filtering, and pagination",
+      "dependencies": ["feat-101"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-103",
+      "name": "Geo Search API",
+      "description": "Implement GET /events/nearby (F3). PostGIS-based bounds/radius query",
+      "dependencies": ["feat-102"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-104",
+      "name": "Curation API",
+      "description": "Implement Curation/CurationItem models and GET /curations, GET /curations/{id} (F4)",
+      "dependencies": ["feat-102"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-105",
+      "name": "AI Ask/Vision API",
+      "description": "Implement the AIProvider abstract interface plus a mock provider, POST /ai/ask, POST /ai/vision (F5). Includes AIQueryLog storage",
+      "dependencies": ["feat-102"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-106",
+      "name": "Daily Pick Batch/API",
+      "description": "Implement the daily today's-pick selection batch job (pick_daily) and GET /daily-pick with Redis caching (F6)",
+      "dependencies": ["feat-102"],
+      "status": "not-started",
+      "evidence": ""
+    }
+  ]
+}
