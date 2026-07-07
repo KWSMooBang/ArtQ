@@ -1,6 +1,6 @@
 # ArtQ Backend Architecture
 
-Related docs: [PRODUCT.md](PRODUCT.md) · [DATA_MODEL.md](DATA_MODEL.md) · [API_SPEC.md](API_SPEC.md) · [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md)
+Related docs: [PRODUCT.md](PRODUCT.md) · [DATA_MODEL.md](DATA_MODEL.md) · [API_SPEC.md](API_SPEC.md) · [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md) · [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Tech Stack
 
@@ -8,9 +8,9 @@ Related docs: [PRODUCT.md](PRODUCT.md) · [DATA_MODEL.md](DATA_MODEL.md) · [API
 - ORM: SQLAlchemy 2.0 (async) + Alembic migrations
 - DB: PostgreSQL + PostGIS extension (geospatial queries, F3)
 - Cache: Redis (list caching, today's-pick cache, batch job locks)
-- Batch/Scheduler: APScheduler (external API sync, today's-pick selection). Job execution logic is kept decoupled from the scheduler so it can be swapped to Celery beat if volume grows
+- Batch/Scheduler: APScheduler (external API sync, today's-pick selection). Job execution logic is kept decoupled from the scheduler so it can be swapped to Celery beat if volume grows. **Production caveat:** once deployed on ECS Fargate with multiple running tasks, an in-process scheduler would fire the same job on every task. See [DEPLOYMENT.md](DEPLOYMENT.md) for how batch triggers are isolated from the web service in production
 - Auth: v1 allows anonymous access (no login). Add simple JWT-based auth later if personalization (favorites, etc.) is needed
-- Deployment: Docker + docker-compose (app + PostgreSQL/PostGIS + Redis for local dev)
+- Deployment: Docker + docker-compose for local dev. Production target is AWS (ECS Fargate + RDS PostgreSQL/PostGIS + ElastiCache Redis) — see [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Directory Structure (proposed)
 

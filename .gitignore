@@ -45,5 +45,14 @@ frontend/**/*.g.dart
 frontend/**/*.freezed.dart
 frontend/coverage/
 
+# --- Infra (Terraform) ---
+backend/infra/**/.terraform/
+backend/infra/**/.terraform.lock.hcl
+backend/infra/**/*.tfstate
+backend/infra/**/*.tfstate.*
+backend/infra/**/*.tfvars
+!backend/infra/**/*.tfvars.example
+backend/infra/**/crash.log
+
 # --- Logs ---
 *.log

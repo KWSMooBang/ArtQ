@@ -10,6 +10,7 @@ See the project-wide overview at [../README.md](../README.md).
 - PostgreSQL + PostGIS, Redis
 - APScheduler for batch jobs (external data sync, daily pick)
 - Package manager: [uv](https://github.com/astral-sh/uv)
+- Deployment target: AWS (ECS Fargate, RDS, ElastiCache, Terraform, GitHub Actions) — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Documentation
 
@@ -18,6 +19,7 @@ See the project-wide overview at [../README.md](../README.md).
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — database schema
 - [docs/API_SPEC.md](docs/API_SPEC.md) — endpoint plan
 - [docs/EXTERNAL_INTEGRATIONS.md](docs/EXTERNAL_INTEGRATIONS.md) — KOPIS / Culture Portal integration design
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — AWS deployment (ECS Fargate, RDS, ElastiCache, Terraform, CI/CD)
 
 ## Getting Started
 

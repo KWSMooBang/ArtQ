@@ -30,10 +30,11 @@ Each side is a self-contained project with its own agent harness (`AGENTS.md`, `
 | Exhibition/performance data | Public/external API integration (KOPIS, Culture Portal, etc.) |
 | Booking | Deep-link to external ticketing providers (no in-house payment) |
 | AI (Q&A / image description) | Provider TBD — backend exposes a swappable `AIProvider` interface |
+| Backend deployment | AWS: ECS Fargate, RDS (PostgreSQL/PostGIS), ElastiCache (Redis), Terraform, GitHub Actions |
 
 ## Documentation
 
-- Backend: [backend/docs/PRODUCT.md](backend/docs/PRODUCT.md) · [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md) · [backend/docs/DATA_MODEL.md](backend/docs/DATA_MODEL.md) · [backend/docs/API_SPEC.md](backend/docs/API_SPEC.md) · [backend/docs/EXTERNAL_INTEGRATIONS.md](backend/docs/EXTERNAL_INTEGRATIONS.md)
+- Backend: [backend/docs/PRODUCT.md](backend/docs/PRODUCT.md) · [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md) · [backend/docs/DATA_MODEL.md](backend/docs/DATA_MODEL.md) · [backend/docs/API_SPEC.md](backend/docs/API_SPEC.md) · [backend/docs/EXTERNAL_INTEGRATIONS.md](backend/docs/EXTERNAL_INTEGRATIONS.md) · [backend/docs/DEPLOYMENT.md](backend/docs/DEPLOYMENT.md)
 - Frontend: [frontend/docs/PRODUCT.md](frontend/docs/PRODUCT.md) · [frontend/docs/ARCHITECTURE.md](frontend/docs/ARCHITECTURE.md) · [frontend/docs/SCREENS.md](frontend/docs/SCREENS.md) · [frontend/docs/API_INTEGRATION.md](frontend/docs/API_INTEGRATION.md)
 
 ## Getting Started

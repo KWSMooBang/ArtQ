@@ -55,6 +55,14 @@
       "dependencies": ["feat-102"],
       "status": "not-started",
       "evidence": ""
+    },
+    {
+      "id": "feat-107",
+      "name": "AWS Infrastructure & CI/CD",
+      "description": "Provision AWS infra with Terraform (VPC, ECS Fargate, RDS PostgreSQL/PostGIS, ElastiCache Redis, ECR, ALB) and set up GitHub Actions for test/build/deploy. See docs/DEPLOYMENT.md, including the batch-job duplication caveat",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
     }
   ]
 }
