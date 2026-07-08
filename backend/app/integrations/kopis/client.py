@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 import httpx
 
 from app.integrations.base import RawRecord
+from app.integrations.http import get_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -76,17 +77,26 @@ class KopisClient:
         records: list[RawRecord] = []
         try:
             for page in range(1, self.max_pages + 1):
-                resp = await client.get(
-                    f"{self.BASE_URL}/pblprfr",
-                    params={
-                        "service": self.api_key,
-                        "stdate": stdate,
-                        "eddate": eddate,
-                        "cpage": page,
-                        "rows": self.rows,
-                    },
-                )
-                resp.raise_for_status()
+                params = {
+                    "service": self.api_key,
+                    "stdate": stdate,
+                    "eddate": eddate,
+                    "cpage": page,
+                    "rows": self.rows,
+                }
+                try:
+                    resp = await get_with_retry(client, f"{self.BASE_URL}/pblprfr", params)
+                except Exception:
+                    # A later page failing (KOPIS 400s intermittently past the end /
+                    # under load) shouldn't discard the pages already collected; only
+                    # a first-page failure (e.g. bad key) is fatal.
+                    if records:
+                        logger.warning(
+                            "kopis: page %d failed after retries; stopping with %d records",
+                            page, len(records),
+                        )
+                        break
+                    raise
                 page_records = self.parse_list(resp.text)
                 records.extend(page_records)
                 if len(page_records) < self.rows:

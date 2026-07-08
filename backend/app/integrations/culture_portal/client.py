@@ -1,21 +1,21 @@
-"""Culture Portal (data.go.kr) exhibition client.
+"""Culture Portal (data.go.kr B553457 공연전시정보) client.
 
-Fetches cultural-event/exhibition data from a Public Data Portal (data.go.kr) Open API
-in JSON. The concrete endpoint path and field names depend on which specific data.go.kr
-dataset is approved for the project and MUST be re-verified at implementation time
-(docs/EXTERNAL_INTEGRATIONS.md) — hence base URL / endpoint / param names are all
-injectable. Response extraction assumes the standard data.go.kr envelope
-`response.body.items.item[]`, with a fallback to a plain list.
+Verified against the live API: the service is **XML-only** (requesting `_type=json`
+returns HTTP 406), so responses are parsed as XML from the standard data.go.kr
+envelope `response.body.items.item[]`. The `period2` operation returns nationwide
+exhibition/performance listings including coordinates (`gpsX`/`gpsY`).
 
-JSON extraction is a pure staticmethod (`parse_list`) for network-free unit testing.
+XML extraction is a pure staticmethod (`parse_list`) for network-free unit testing.
 """
 
 import logging
 from datetime import date, datetime
+from xml.etree import ElementTree as ET
 
 import httpx
 
 from app.integrations.base import RawRecord
+from app.integrations.http import get_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,6 @@ def parse_portal_date(value: str | None) -> date | None:
 
 class CulturePortalClient:
     source_name = "culture_portal"
-    # Placeholder — replace with the approved dataset's real base/endpoint.
     BASE_URL = "https://apis.data.go.kr/B553457/cultureinfo"
     ENDPOINT = "period2"
 
@@ -47,7 +46,7 @@ class CulturePortalClient:
         base_url: str | None = None,
         endpoint: str | None = None,
         rows: int = 100,
-        max_pages: int = 50,
+        max_pages: int = 300,
         client: httpx.AsyncClient | None = None,
     ):
         self.api_key = api_key
@@ -58,42 +57,60 @@ class CulturePortalClient:
         self._client = client
 
     @staticmethod
-    def parse_list(payload: dict | list) -> list[RawRecord]:
-        """Extract the item list from a data.go.kr JSON payload."""
-        if isinstance(payload, list):
-            return [r for r in payload if isinstance(r, dict)]
-        items = (
-            payload.get("response", {})
-            .get("body", {})
-            .get("items", {})
-        )
-        if isinstance(items, dict):
-            item = items.get("item", [])
-        else:
-            item = items or []
-        if isinstance(item, dict):  # single-item responses come back unwrapped
-            item = [item]
-        return [r for r in item if isinstance(r, dict)]
+    def parse_list(xml_text: str) -> list[RawRecord]:
+        """Extract <item> elements from a data.go.kr XML envelope into flat dicts."""
+        root = ET.fromstring(xml_text)
+        records: list[RawRecord] = []
+        for item in root.findall(".//items/item"):
+            record: RawRecord = {child.tag: (child.text or "").strip() for child in item}
+            records.append(record)
+        return records
+
+    @staticmethod
+    def parse_total_count(xml_text: str) -> int | None:
+        """Read <totalCount> from the envelope, if present."""
+        root = ET.fromstring(xml_text)
+        text = root.findtext(".//totalCount")
+        if text and text.strip().isdigit():
+            return int(text.strip())
+        return None
 
     async def fetch(self) -> list[RawRecord]:
+        # NOTE (verified against the live API): this endpoint's page parameter is
+        # `PageNo` (capital P) — the documented lowercase `pageNo` is silently ignored
+        # (every page returns the same first 10). It also ignores numOfRows and returns
+        # a fixed ~10 items/page, so pagination is driven by <totalCount> / empty page.
         owns_client = self._client is None
         client = self._client or httpx.AsyncClient(timeout=30.0)
         records: list[RawRecord] = []
+        total: int | None = None
         try:
             for page in range(1, self.max_pages + 1):
-                resp = await client.get(
-                    f"{self.base_url}/{self.endpoint}",
-                    params={
-                        "serviceKey": self.api_key,
-                        "pageNo": page,
-                        "numOfRows": self.rows,
-                        "_type": "json",
-                    },
-                )
-                resp.raise_for_status()
-                page_records = self.parse_list(resp.json())
+                params = {
+                    "serviceKey": self.api_key,
+                    "PageNo": page,
+                    "numOfRows": self.rows,
+                }
+                try:
+                    resp = await get_with_retry(
+                        client, f"{self.base_url}/{self.endpoint}", params
+                    )
+                except Exception:
+                    if records:
+                        logger.warning(
+                            "culture_portal: page %d failed after retries; "
+                            "stopping with %d records",
+                            page, len(records),
+                        )
+                        break
+                    raise
+                page_records = self.parse_list(resp.text)
+                if total is None:
+                    total = self.parse_total_count(resp.text)
+                if not page_records:
+                    break
                 records.extend(page_records)
-                if len(page_records) < self.rows:
+                if total is not None and len(records) >= total:
                     break
         finally:
             if owns_client:

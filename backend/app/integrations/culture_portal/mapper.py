@@ -1,16 +1,20 @@
 """Culture Portal raw record → NormalizedEvent.
 
-Culture Portal supplies exhibition/cultural-event data, so records map to
-`type=exhibition`. Field keys vary by dataset; several plausible aliases are tried and
-must be reconciled with the approved dataset's real schema at implementation time
-(docs/EXTERNAL_INTEGRATIONS.md). When no booking link is provided, `source_url` (the
-original detail page) stands in for attribution.
+Field names are verified against the live B553457 `period2` response:
+`seq`, `title`, `place`, `area`, `sigungu`, `startDate`, `endDate`, `thumbnail`,
+`gpsX` (lng) / `gpsY` (lat), and `realmName` (분야: 전시/공연/...). The dataset mixes
+exhibitions and performances, so `type` is derived from `realmName`. This endpoint
+provides no ticketing link, description, or price, so those stay null.
 """
 
 from app.domain.events.enums import EventType
 from app.domain.events.schemas import NormalizedEvent, NormalizedVenue
 from app.integrations.base import RawRecord
-from app.integrations.culture_portal.client import parse_portal_date
+
+from .client import parse_portal_date
+
+# realmName / serviceName values that indicate a performance rather than an exhibition.
+_PERFORMANCE_REALMS = ("공연", "음악", "연극", "무용", "뮤지컬", "국악", "콘서트", "오페라")
 
 
 def _first(record: RawRecord, *keys: str) -> str | None:
@@ -23,35 +27,49 @@ def _first(record: RawRecord, *keys: str) -> str | None:
     return None
 
 
+def _to_float(value: str | None) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _derive_type(realm: str | None) -> EventType:
+    if realm and any(token in realm for token in _PERFORMANCE_REALMS):
+        return EventType.performance
+    return EventType.exhibition
+
+
 def map_culture_portal_record(record: RawRecord) -> NormalizedEvent | None:
-    source_id = _first(record, "seq", "id", "contentId", "localId")
-    title = _first(record, "title", "TITLE", "eventNm")
+    source_id = _first(record, "seq")
+    title = _first(record, "title")
     if not source_id or not title:
         return None
 
-    venue_name = _first(record, "place", "PLACE", "venue", "eventSite")
-    venue = (
-        NormalizedVenue(
-            name=venue_name,
-            address=_first(record, "placeAddr", "addr", "address"),
-            region=_first(record, "area", "AREA", "region", "sido"),
-            category="gallery",
-        )
-        if venue_name
-        else None
-    )
+    realm = _first(record, "realmName", "serviceName")
+    event_type = _derive_type(realm)
 
-    image = _first(record, "imgUrl", "IMAGE_OBJECT", "thumbnail", "imageUrl")
+    venue_name = _first(record, "place")
+    venue = None
+    if venue_name:
+        venue = NormalizedVenue(
+            name=venue_name,
+            region=_first(record, "area"),
+            lat=_to_float(_first(record, "gpsY")),
+            lng=_to_float(_first(record, "gpsX")),
+            category="gallery" if event_type == EventType.exhibition else "theater",
+        )
+
+    image = _first(record, "thumbnail")
     return NormalizedEvent(
         source="culture_portal",
         source_id=source_id,
-        type=EventType.exhibition,
+        type=event_type,
         title=title,
-        description=_first(record, "contents", "CONTENTS", "description"),
-        start_date=parse_portal_date(_first(record, "startDate", "STA_DATE", "eventStartDate")),
-        end_date=parse_portal_date(_first(record, "endDate", "END_DATE", "eventEndDate")),
-        price_info=_first(record, "charge", "CHARGE", "price"),
+        start_date=parse_portal_date(_first(record, "startDate")),
+        end_date=parse_portal_date(_first(record, "endDate")),
         images=[image] if image else [],
-        source_url=_first(record, "url", "URL", "homepage", "linkUrl"),
         venue=venue,
     )
