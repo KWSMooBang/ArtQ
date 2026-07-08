@@ -55,6 +55,14 @@
       "dependencies": ["feat-001"],
       "status": "not-started",
       "evidence": ""
+    },
+    {
+      "id": "feat-207",
+      "name": "Release Pipeline Setup",
+      "description": "Set up Codemagic workflows (dev/staging/prod), iOS/Android code signing, and store metadata (Apple Developer + Google Play Console accounts, bundle ID/package name, Google Maps API keys per platform). See docs/DEPLOYMENT.md",
+      "dependencies": ["feat-001"],
+      "status": "not-started",
+      "evidence": ""
     }
   ]
 }

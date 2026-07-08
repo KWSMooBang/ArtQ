@@ -81,10 +81,12 @@ backend/
 - `POST /ai/ask {text, event_id?}` → delegates to `AIProvider.ask()`
 - `POST /ai/vision {image}` → delegates to `AIProvider.describe_image()`
 - Every request/response is stored in `AIQueryLog`. Since the provider is undecided, development proceeds against the interface plus a mock provider; wiring up the real provider is a separate feature
+- Both endpoints sit behind a Redis-backed rate limit (per `session_id`/IP) since there's no auth to gate abuse — see [API_SPEC.md](API_SPEC.md#rate-limiting)
 
 ### 5) Today's Pick (F6)
 
-- `jobs/pick_daily.py` runs daily at 00:10. Selection logic (manual pick first, otherwise weighted random) writes to the `DailyPick` table and caches it in Redis for the day
+- `jobs/pick_daily.py` runs daily at 00:10 **KST** (Asia/Seoul) — all date/time handling for this feature is anchored to KST regardless of server timezone, since "today" is a user-facing concept
+- Selection logic (manual pick first, otherwise weighted random) writes to the `DailyPick` table and caches it in Redis for the day
 - `GET /daily-pick` reads the cache first, falling back to the DB on a cache miss
 
 ## Extension Points (not decided now, but the interface is ready)

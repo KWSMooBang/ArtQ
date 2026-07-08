@@ -4,6 +4,8 @@ Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATA_MODEL.md](DATA_MODEL.m
 
 F1 (list of ongoing exhibitions/performances) data is collected in batch from public/external open APIs and normalized. Below are candidate sources and integration considerations; actual API keys/fields must be re-verified against each provider's documentation at implementation time.
 
+> **Schedule risk:** `feat-101` (this integration) is a hard dependency for nearly every other backend feature (`feat-102` through `feat-106` in `feature_list.json`) — there is no seed/fixture data path decoupling them, by design. Since Culture Portal key approval in particular is not instant, **apply for both API keys as early as possible, ideally in parallel with `feat-001`**, rather than waiting until `feat-101` starts. Treat key acquisition as its own tracked to-do outside the feature backlog.
+
 ## Candidate Data Sources
 
 ### 1) KOPIS (Korea Performing Arts Box Office Information System)

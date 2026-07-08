@@ -3,7 +3,7 @@
     {
       "id": "feat-001",
       "name": "Project Setup",
-      "description": "Scaffold the FastAPI project, wire up PostgreSQL+PostGIS/Redis, and set up docker-compose for local development. Follows the directory structure in docs/ARCHITECTURE.md",
+      "description": "Scaffold the FastAPI project, wire up PostgreSQL+PostGIS/Redis, set up docker-compose for local development, and implement GET /health (DB+Redis liveness check, used later as the ALB target group health check). Follows the directory structure in docs/ARCHITECTURE.md and env vars in .env.example",
       "dependencies": [],
       "status": "not-started",
       "evidence": ""
@@ -43,7 +43,7 @@
     {
       "id": "feat-105",
       "name": "AI Ask/Vision API",
-      "description": "Implement the AIProvider abstract interface plus a mock provider, POST /ai/ask, POST /ai/vision (F5). Includes AIQueryLog storage",
+      "description": "Implement the AIProvider abstract interface plus a mock provider, POST /ai/ask, POST /ai/vision (F5). Includes AIQueryLog storage and a Redis-backed rate limit per session_id/IP (see docs/API_SPEC.md#rate-limiting)",
       "dependencies": ["feat-102"],
       "status": "not-started",
       "evidence": ""
@@ -59,7 +59,7 @@
     {
       "id": "feat-107",
       "name": "AWS Infrastructure & CI/CD",
-      "description": "Provision AWS infra with Terraform (VPC, ECS Fargate, RDS PostgreSQL/PostGIS, ElastiCache Redis, ECR, ALB) and set up GitHub Actions for test/build/deploy. See docs/DEPLOYMENT.md, including the batch-job duplication caveat",
+      "description": "Provision AWS infra with Terraform (VPC, ECS Fargate, RDS PostgreSQL/PostGIS, ElastiCache Redis, ECR, ALB wired to GET /health) and set up GitHub Actions for test/build/deploy, including running Alembic migrations against RDS as part of the deploy step. See docs/DEPLOYMENT.md, including the batch-job duplication caveat",
       "dependencies": ["feat-001"],
       "status": "not-started",
       "evidence": ""

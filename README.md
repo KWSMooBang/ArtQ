@@ -31,11 +31,12 @@ Each side is a self-contained project with its own agent harness (`AGENTS.md`, `
 | Booking | Deep-link to external ticketing providers (no in-house payment) |
 | AI (Q&A / image description) | Provider TBD — backend exposes a swappable `AIProvider` interface |
 | Backend deployment | AWS: ECS Fargate, RDS (PostgreSQL/PostGIS), ElastiCache (Redis), Terraform, GitHub Actions |
+| Frontend release pipeline | Codemagic (code signing, TestFlight/Play Console distribution) |
 
 ## Documentation
 
 - Backend: [backend/docs/PRODUCT.md](backend/docs/PRODUCT.md) · [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md) · [backend/docs/DATA_MODEL.md](backend/docs/DATA_MODEL.md) · [backend/docs/API_SPEC.md](backend/docs/API_SPEC.md) · [backend/docs/EXTERNAL_INTEGRATIONS.md](backend/docs/EXTERNAL_INTEGRATIONS.md) · [backend/docs/DEPLOYMENT.md](backend/docs/DEPLOYMENT.md)
-- Frontend: [frontend/docs/PRODUCT.md](frontend/docs/PRODUCT.md) · [frontend/docs/ARCHITECTURE.md](frontend/docs/ARCHITECTURE.md) · [frontend/docs/SCREENS.md](frontend/docs/SCREENS.md) · [frontend/docs/API_INTEGRATION.md](frontend/docs/API_INTEGRATION.md)
+- Frontend: [frontend/docs/PRODUCT.md](frontend/docs/PRODUCT.md) · [frontend/docs/ARCHITECTURE.md](frontend/docs/ARCHITECTURE.md) · [frontend/docs/SCREENS.md](frontend/docs/SCREENS.md) · [frontend/docs/API_INTEGRATION.md](frontend/docs/API_INTEGRATION.md) · [frontend/docs/DEPLOYMENT.md](frontend/docs/DEPLOYMENT.md)
 
 ## Getting Started
 

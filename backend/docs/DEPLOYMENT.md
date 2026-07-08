@@ -63,8 +63,14 @@ Start with option 2 if it's not worth building the separate EventBridge-triggere
 - On merge to `main`:
   1. Build the Docker image, tag with the git SHA
   2. Push to ECR
-  3. Update the ECS service to the new task definition revision (force new deployment)
+  3. Run `uv run alembic upgrade head` against RDS as a one-off ECS task (same image, migration entrypoint) — schema changes land before the new app revision starts serving traffic
+  4. Update the ECS service to the new task definition revision (force new deployment)
 - Infra changes (Terraform) run as a separate workflow triggered by changes under `infra/`, with `terraform plan` posted for review and `terraform apply` gated behind manual approval
+
+## Health Check
+
+- ALB target group health check path: `GET /health` (see [API_SPEC.md](API_SPEC.md)), expecting `200`
+- ECS Fargate task definition also declares a container health check hitting the same path, so unhealthy tasks are cycled out before the ALB even routes to them
 
 ## Terraform Layout (proposed)
 

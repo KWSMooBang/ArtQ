@@ -29,7 +29,7 @@ Based on PostgreSQL + PostGIS. Types are conceptual and can be adjusted during a
 | start_date / end_date | date | Duration |
 | status | enum(upcoming, ongoing, ending_soon, ended) | Can be derived at query time, but kept updated via batch for filter performance |
 | price_info | text / jsonb | Pricing info (free/paid, tiered pricing, etc.) |
-| images | jsonb (array of url) | |
+| images | jsonb (array of url) | URLs point directly at the source's own hosting — v1 does not download/re-host into S3 (see note below) |
 | source | text | Data source (e.g., `kopis`, `culture_portal`) |
 | source_id | text | Original ID from the source |
 | source_url | text | URL of the original detail page (required for source attribution) |
@@ -39,6 +39,7 @@ Based on PostgreSQL + PostGIS. Types are conceptual and can be adjusted during a
 - Unique constraint: `(source, source_id)` — used as the upsert/dedup key during sync
 - Indexes: `venue_id`, `status`, `type`, `(start_date, end_date)`
 - Geospatial queries join through `Venue.geom` (coordinates are not duplicated on Event itself)
+- **Image hosting decision (v1):** `images` stores the source's original URLs directly; the app does not download and re-host them to S3/CloudFront. This is simpler to ship but accepts the risk that a source can break or remove an image at any time (hotlink dependency). Revisit if broken images become a noticeable problem — the fix is additive (a background job that mirrors `images` into S3 and rewrites the field), not a schema change
 
 ## Curation (Curated Collection)
 

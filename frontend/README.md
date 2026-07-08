@@ -11,6 +11,7 @@ See the project-wide overview at [../README.md](../README.md).
 - dio + retrofit, freezed + json_serializable (networking/models)
 - google_maps_flutter + geolocator (map)
 - image_picker (camera/gallery for AI photo description)
+- Release pipeline: [Codemagic](https://codemagic.io/) — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Documentation
 
@@ -18,6 +19,7 @@ See the project-wide overview at [../README.md](../README.md).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — app architecture, folder structure
 - [docs/SCREENS.md](docs/SCREENS.md) — per-screen specification
 - [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md) — screen-to-endpoint mapping, error/retry rules
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Codemagic release pipeline, code signing, store distribution
 
 ## Getting Started
 
