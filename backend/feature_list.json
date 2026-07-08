@@ -5,8 +5,8 @@
       "name": "Project Setup",
       "description": "Scaffold the FastAPI project, wire up PostgreSQL+PostGIS/Redis, set up docker-compose for local development, and implement GET /health (DB+Redis liveness check, used later as the ALB target group health check). Follows the directory structure in docs/ARCHITECTURE.md and env vars in .env.example",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "uv-managed pyproject.toml; app/ structure per ARCHITECTURE.md (core/config,database,cache,errors; domain/integrations/jobs skeleton); GET /health checks DB+Redis (200 healthy / 503 degraded), unprefixed; FastAPI app with CORS + standardized error envelope; async Alembic env; docker-compose (postgis/postgis:16-3.4 with PostGIS init script, redis:7, app) + Dockerfile. Verified: `uv run ruff check .` clean, `uv run pytest` 2 passed (health 200 + unprefixed 404 via ASGI), `import app.main` OK, `./init.sh` green, and live `docker compose up` → `GET /health` returned 200 {\"status\":\"ok\",\"checks\":{\"database\":true,\"redis\":true}} against real Postgres+PostGIS and Redis containers."
     },
     {
       "id": "feat-101",

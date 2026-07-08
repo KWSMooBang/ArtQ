@@ -1,0 +1,50 @@
+# Local development stack: PostgreSQL+PostGIS, Redis, and the FastAPI app.
+# Copy .env.example to .env before running. Production uses AWS managed services
+# (RDS, ElastiCache) instead — see docs/DEPLOYMENT.md.
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: artq
+      POSTGRES_PASSWORD: artq
+      POSTGRES_DB: artq
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U artq -d artq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Override .env host values to reach the compose service names.
+      DATABASE_URL: postgresql+asyncpg://artq:artq@db:5432/artq
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+
+volumes:
+  db_data:

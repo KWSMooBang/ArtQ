@@ -1,0 +1,20 @@
+.git
+.venv
+venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+.env
+.env.*
+!.env.example
+docs
+infra
+# Exclude markdown docs from the image, but keep README.md — pyproject.toml
+# declares it as the project readme and hatchling validates it during build.
+*.md
+!README.md
