@@ -5,8 +5,8 @@
       "name": "Project Setup",
       "description": "Scaffold the Flutter project, set up Riverpod/go_router/dio dependencies, and establish the feature-first folder structure (see docs/ARCHITECTURE.md)",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "flutter create (org com.artq); deps pinned for Dart 3.8.1 (riverpod 2.6.x, go_router 14.x, dio 5.7, retrofit/freezed/json_serializable codegen). Feature-first structure under lib/core + lib/features. Wired: ProviderScope+MaterialApp.router (main.dart), 4-tab StatefulShellRoute (core/router/app_router.dart) + HomeShell, dio client with error/session interceptors mapping backend {error:{code,message}} to ApiException, anonymous session-id store (uuid+shared_preferences), light theme, shared Loading/Error/Empty views, placeholder screens for F1-F6. Verified: ./init.sh — flutter analyze 'No issues found', flutter test 'All tests passed' (2 tests: app boots to Home tab with 4 nav destinations; session id generated+persisted)."
     },
     {
       "id": "feat-201",
