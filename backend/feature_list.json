@@ -13,8 +13,8 @@
       "name": "External Data Sync Pipeline",
       "description": "Implement KOPIS/Culture Portal integration clients, normalization mappers, and the dedupe/upsert sync batch job (see docs/EXTERNAL_INTEGRATIONS.md)",
       "dependencies": ["feat-001"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Venue/Event ORM models + Alembic migration 0001 (PostGIS geom, event_type/event_status enums, (source,source_id) unique key, indexes); normalized schemas + KST-anchored status derivation; KOPIS (XML) and Culture Portal (data.go.kr JSON) clients with pure parse_list staticmethods + mappers; EventRepository (venue find-or-create with ST_MakePoint geom, ON CONFLICT upsert with xmax insert-detection, bulk status refresh via casted CASE); sync_events job (fetch→map→dedupe→upsert→status refresh) with per-source failure isolation, Redis metrics, and a `python -m app.jobs.sync_events` entrypoint that skips sources lacking API keys. Verified: `uv run ruff check .` clean, `uv run pytest` 22 passed, and a LIVE docker-compose run (alembic upgrade head applied cleanly + reversible downgrade/upgrade round-trip; synthetic source through run_sync→repo→Postgres: dedupe 5→4, created 4/venues 3 with shared venue, all 4 statuses correct, geom POINT populated, idempotent re-run 0 created/4 updated, Redis metrics written). NOTE: real KOPIS/Culture Portal field names + endpoints unverified (API keys not yet issued) — mappers built to documented shapes and flagged in-code for re-verification."
     },
     {
       "id": "feat-102",
