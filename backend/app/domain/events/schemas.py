@@ -1,17 +1,21 @@
-"""Normalized (source-agnostic) schemas.
+"""Events domain schemas.
 
-Each integration's mapper converts its raw records into these pydantic models
-(docs/EXTERNAL_INTEGRATIONS.md — "Normalization Strategy"). Everything downstream of
-the mappers — dedupe, venue matching, upsert — operates only on these, never on
-source-specific shapes. These are ingestion DTOs; the API response schemas served to
-clients (feat-102) are separate.
+Two groups live here:
+  - **Ingestion DTOs** (`Normalized*`): the mappers convert each source's raw records
+    into these; dedupe/venue-matching/upsert operate only on them
+    (docs/EXTERNAL_INTEGRATIONS.md — "Normalization Strategy").
+  - **API response schemas** (`*Out`, `EventListResponse`): what the read endpoints
+    (feat-102) serialize back to clients, built from ORM models via `from_attributes`.
 """
 
-from datetime import date
+from datetime import date, datetime
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.events.enums import EventType
+from app.domain.events.enums import EventStatus, EventType
+
+# --- Ingestion DTOs ---
 
 
 class BookingLink(BaseModel):
@@ -48,3 +52,73 @@ class NormalizedEvent(BaseModel):
     booking_links: list[BookingLink] = []
 
     venue: NormalizedVenue | None = None
+
+
+# --- API response schemas ---
+
+
+class VenueOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    address: str | None = None
+    region: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+    category: str | None = None
+
+
+class VenueSummary(BaseModel):
+    """Lightweight venue info embedded in list items."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    region: str | None = None
+
+
+class EventListItem(BaseModel):
+    """A single row in the GET /events list (lighter than the detail payload)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    type: EventType
+    title: str
+    status: EventStatus
+    start_date: date | None = None
+    end_date: date | None = None
+    thumbnail: str | None = None
+    venue: VenueSummary | None = None
+
+
+class EventOut(BaseModel):
+    """Full event detail (GET /events/{id})."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    type: EventType
+    title: str
+    description: str | None = None
+    status: EventStatus
+    start_date: date | None = None
+    end_date: date | None = None
+    price_info: str | None = None
+    images: list[str] = []
+    source: str
+    source_url: str | None = None
+    booking_links: list[BookingLink] = []
+    venue: VenueOut | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class EventListResponse(BaseModel):
+    items: list[EventListItem]
+    total: int
+    page: int
+    page_size: int
+    has_next: bool
