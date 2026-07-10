@@ -61,8 +61,8 @@
       "name": "AWS Infrastructure & CI/CD",
       "description": "Provision AWS infra with Terraform (VPC, ECS Fargate, RDS PostgreSQL/PostGIS, ElastiCache Redis, ECR, ALB wired to GET /health) and set up GitHub Actions for test/build/deploy, including running Alembic migrations against RDS as part of the deploy step. See docs/DEPLOYMENT.md, including the batch-job duplication caveat",
       "dependencies": ["feat-001"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "Terraform authored in infra/terraform/ (VPC without NAT, ALB, ECS Fargate ARM64 service, RDS PostgreSQL 16 Single-AZ, ElastiCache Redis, ECR, S3, Secrets Manager, GitHub OIDC deploy role) plus .github/workflows/backend-ci.yml and backend-deploy.yml (build linux/arm64 -> push ECR -> re-register task def -> alembic upgrade head as a one-off ECS task -> update service). Verified without an AWS account: `tofu validate` clean and `tofu fmt` clean; the deploy workflow's jq task-definition rewrite tested against a realistic describe-task-definition payload (image swapped, read-only fields stripped, runtimePlatform/roles preserved); the image builds natively as linux/arm64 and the exact ECS container healthCheck command exits 0 against a healthy /health (200) and 1 against a degraded one (503, Redis stopped). NOT YET APPLIED — no AWS resources exist. Remaining: terraform apply per infra/terraform/README.md bootstrap ordering, ACM certificate + HTTPS listener, EventBridge-scheduled batch tasks (blocked on feat-101), CloudWatch alarms, terraform plan workflow."
     }
   ]
 }
