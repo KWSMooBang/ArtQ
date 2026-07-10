@@ -9,6 +9,17 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    # freezed forwards `@JsonKey` from constructor params to generated fields;
+    # the analyzer flags the param position even though it is valid. Standard
+    # freezed/json_serializable workaround.
+    invalid_annotation_target: ignore
+  exclude:
+    # Generated sources — not hand-authored, don't lint.
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`

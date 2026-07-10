@@ -9,7 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:artq/core/session/session_id_store.dart';
+import 'package:artq/features/events/presentation/events_providers.dart';
 import 'package:artq/main.dart';
+
+import 'support/fake_events_api.dart';
 
 void main() {
   testWidgets('boots into Home tab with 4 bottom navigation destinations',
@@ -21,6 +24,10 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          // Avoid a real network call from the Home (Event List) tab.
+          eventsApiProvider.overrideWithValue(
+            FakeEventsApi(pageBuilder: emptyEventPage),
+          ),
         ],
         child: const ArtQApp(),
       ),
@@ -34,8 +41,8 @@ void main() {
     expect(find.text('큐레이션'), findsOneWidget);
     expect(find.text('AI'), findsOneWidget);
 
-    // Home (Event List) is the initial route.
-    expect(find.text('Event List (feat-201)'), findsOneWidget);
+    // Home (Event List) is the initial route: its app bar title renders.
+    expect(find.widgetWithText(AppBar, 'ArtQ'), findsOneWidget);
   });
 
   testWidgets('session id is generated and persisted on first use',
