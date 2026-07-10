@@ -29,8 +29,8 @@
       "name": "Geo Search API",
       "description": "Implement GET /events/nearby (F3). PostGIS-based bounds/radius query",
       "dependencies": ["feat-102"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "GET /events/nearby with two mutually-exclusive modes: radius (lat,lng,radius_km via ST_DWithin on geography, nearest-first by ST_Distance) and bounds (sw/ne via ST_MakeEnvelope+ST_Intersects), plus type/status filters. No pagination (map re-queries per viewport) — returns NearbyEventsResponse{items,count,capped} with a limit cap (default 200, max 500); capped detected by fetching limit+1. Added lat/lng to VenueSummary so the same EventListItem shape carries map-marker coords. Route declared before /{event_id} so 'nearby' isn't parsed as a UUID. Reuses feat-101/102 models + GIST index (no migration). Verified: ruff clean, pytest 46 passed (mode validation, capped, routing-not-shadowed), and LIVE against real PostGIS (708 geo-capable events): radius 2km around 국립민속박물관→64 nearest-first with coords; bounds Seoul→200 capped; bounds+type=exhibition→123 all exhibition; no-mode/both-modes/partial→400 BAD_REQUEST; radius_km<=0→422; detail route still 200; OpenAPI lists /events/nearby."
     },
     {
       "id": "feat-104",

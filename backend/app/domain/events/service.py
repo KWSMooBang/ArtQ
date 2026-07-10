@@ -19,6 +19,7 @@ from app.domain.events.schemas import (
     EventListItem,
     EventListResponse,
     EventOut,
+    NearbyEventsResponse,
     VenueSummary,
 )
 
@@ -61,6 +62,57 @@ class EventService:
             page=page,
             page_size=page_size,
             has_next=page * page_size < total,
+        )
+
+    async def find_nearby(
+        self,
+        *,
+        lat: float | None,
+        lng: float | None,
+        radius_km: float | None,
+        sw_lat: float | None,
+        sw_lng: float | None,
+        ne_lat: float | None,
+        ne_lng: float | None,
+        type_: EventType | None,
+        status: EventStatus | None,
+        limit: int,
+    ) -> NearbyEventsResponse:
+        radius_mode = None not in (lat, lng, radius_km)
+        bounds_mode = None not in (sw_lat, sw_lng, ne_lat, ne_lng)
+        radius_partial = any(v is not None for v in (lat, lng, radius_km))
+        bounds_partial = any(v is not None for v in (sw_lat, sw_lng, ne_lat, ne_lng))
+
+        if radius_mode and bounds_mode:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide either radius (lat,lng,radius_km) or bounds, not both",
+            )
+        if radius_mode:
+            if bounds_partial:
+                raise HTTPException(status_code=400, detail="Do not mix radius and bounds params")
+            if radius_km <= 0:
+                raise HTTPException(status_code=400, detail="radius_km must be positive")
+            center, bounds = (lat, lng), None
+        elif bounds_mode:
+            if radius_partial:
+                raise HTTPException(status_code=400, detail="Do not mix radius and bounds params")
+            center, bounds = None, (sw_lat, sw_lng, ne_lat, ne_lng)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide radius (lat,lng,radius_km) or bounds (sw_lat,sw_lng,ne_lat,ne_lng)",
+            )
+
+        # Fetch one extra to detect whether the cap was hit.
+        rows = await self.repo.find_nearby(
+            center=center, radius_km=radius_km, bounds=bounds,
+            type_=type_, status=status, limit=limit + 1,
+        )
+        capped = len(rows) > limit
+        rows = rows[:limit]
+        return NearbyEventsResponse(
+            items=[_to_list_item(e) for e in rows], count=len(rows), capped=capped
         )
 
     async def get_event(self, event_id: UUID) -> EventOut:

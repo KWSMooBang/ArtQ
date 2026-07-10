@@ -70,13 +70,16 @@ class VenueOut(BaseModel):
 
 
 class VenueSummary(BaseModel):
-    """Lightweight venue info embedded in list items."""
+    """Lightweight venue info embedded in list items. Includes coordinates so the same
+    item shape works for map markers (GET /events/nearby, F3)."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     name: str
     region: str | None = None
+    lat: float | None = None
+    lng: float | None = None
 
 
 class EventListItem(BaseModel):
@@ -122,3 +125,12 @@ class EventListResponse(BaseModel):
     page: int
     page_size: int
     has_next: bool
+
+
+class NearbyEventsResponse(BaseModel):
+    """GET /events/nearby (F3). The map re-queries per viewport instead of paginating,
+    so results are capped rather than paged; `capped` signals the client to cluster."""
+
+    items: list[EventListItem]
+    count: int
+    capped: bool

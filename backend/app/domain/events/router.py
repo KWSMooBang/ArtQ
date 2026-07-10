@@ -1,6 +1,7 @@
-"""Events HTTP endpoints (F1, F2) — mounted under the /api/v1 prefix.
+"""Events HTTP endpoints (F1, F2, F3) — mounted under the /api/v1 prefix.
 
   GET  /events                      list with type/region/status filters + pagination
+  GET  /events/nearby               map search (radius or bounds) — F3
   GET  /events/{event_id}           detail
   POST /events/{event_id}/booking-click  log a booking-link click (analytics)
 """
@@ -16,7 +17,7 @@ from app.core.cache import get_redis
 from app.core.database import get_session
 from app.domain.events.enums import EventStatus, EventType
 from app.domain.events.repository import EventRepository
-from app.domain.events.schemas import EventListResponse, EventOut
+from app.domain.events.schemas import EventListResponse, EventOut, NearbyEventsResponse
 from app.domain.events.service import EventService
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -47,6 +48,28 @@ async def list_events(
 ) -> EventListResponse:
     return await service.list_events(
         type_=type, region=region, status=status, page=page, page_size=page_size
+    )
+
+
+# NOTE: declared before /{event_id} so "nearby" isn't parsed as a UUID path param.
+@router.get("/nearby", response_model=NearbyEventsResponse, summary="Map search (radius or bounds)")
+async def nearby_events(
+    lat: float | None = Query(None, description="Radius mode: center latitude"),
+    lng: float | None = Query(None, description="Radius mode: center longitude"),
+    radius_km: float | None = Query(None, gt=0, description="Radius mode: radius in km"),
+    sw_lat: float | None = Query(None, description="Bounds mode: south-west latitude"),
+    sw_lng: float | None = Query(None, description="Bounds mode: south-west longitude"),
+    ne_lat: float | None = Query(None, description="Bounds mode: north-east latitude"),
+    ne_lng: float | None = Query(None, description="Bounds mode: north-east longitude"),
+    type: EventType | None = Query(None, description="exhibition | performance"),
+    status: EventStatus | None = Query(None),
+    limit: int = Query(200, ge=1, le=500, description="Max results per viewport"),
+    service: EventService = Depends(get_service),
+) -> NearbyEventsResponse:
+    return await service.find_nearby(
+        lat=lat, lng=lng, radius_km=radius_km,
+        sw_lat=sw_lat, sw_lng=sw_lng, ne_lat=ne_lat, ne_lng=ne_lng,
+        type_=type, status=status, limit=limit,
     )
 
 
