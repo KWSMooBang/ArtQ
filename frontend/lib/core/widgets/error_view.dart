@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 /// Shared error state with a retry action (see [docs/SCREENS.md] ›
 /// Shared Components).
 class ErrorView extends StatelessWidget {
-  const ErrorView({
-    super.key,
-    this.message,
-    this.onRetry,
-  });
+  const ErrorView({super.key, this.message, this.onRetry});
 
   final String? message;
   final VoidCallback? onRetry;

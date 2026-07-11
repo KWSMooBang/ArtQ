@@ -12,16 +12,15 @@ import 'package:artq/core/session/session_id_store.dart';
 import 'package:artq/main.dart';
 
 void main() {
-  testWidgets('boots into Home tab with 4 bottom navigation destinations',
-      (WidgetTester tester) async {
+  testWidgets('boots into Home tab with 4 bottom navigation destinations', (
+    WidgetTester tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
         child: const ArtQApp(),
       ),
     );
@@ -38,8 +37,9 @@ void main() {
     expect(find.text('Event List (feat-201)'), findsOneWidget);
   });
 
-  testWidgets('session id is generated and persisted on first use',
-      (WidgetTester tester) async {
+  testWidgets('session id is generated and persisted on first use', (
+    WidgetTester tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final store = SessionIdStore(prefs);

@@ -60,9 +60,7 @@ class ErrorInterceptor extends Interceptor {
       if (code != null && code.isNotEmpty) {
         return ApiException(
           code: code,
-          message: message?.isNotEmpty == true
-              ? message!
-              : '요청을 처리하지 못했어요.',
+          message: message?.isNotEmpty == true ? message! : '요청을 처리하지 못했어요.',
           statusCode: response?.statusCode,
         );
       }
