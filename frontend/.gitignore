@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Generated code (build_runner: freezed, retrofit, riverpod, json_serializable).
+# Not committed — regenerated in CI and locally via `dart run build_runner build`.
+*.g.dart
+*.freezed.dart
+*.config.dart
+*.mocks.dart
