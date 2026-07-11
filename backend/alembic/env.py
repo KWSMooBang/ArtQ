@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 from alembic import context
 from app.core.config import settings
 from app.core.database import Base
+from app.domain.curations import models as _curations_models  # noqa: F401  (register tables)
 from app.domain.events import models as _events_models  # noqa: F401  (register tables)
 
 config = context.config

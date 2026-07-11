@@ -14,6 +14,7 @@ from app.core.cache import redis_client
 from app.core.config import settings
 from app.core.database import engine
 from app.core.errors import register_exception_handlers
+from app.domain.curations.router import router as curations_router
 from app.domain.events.router import router as events_router
 from app.health import router as health_router
 
@@ -49,3 +50,4 @@ app.include_router(health_router)
 
 # Application routers under /api/v1.
 app.include_router(events_router, prefix=settings.api_prefix)
+app.include_router(curations_router, prefix=settings.api_prefix)
