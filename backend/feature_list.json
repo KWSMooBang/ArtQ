@@ -21,8 +21,8 @@
       "name": "Events List/Detail API",
       "description": "Implement GET /events, GET /events/{id} (F1, F2). Includes Venue/Event models, filtering, and pagination",
       "dependencies": ["feat-101"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "API response schemas (EventListItem/EventOut/VenueOut/EventListResponse) + repository read queries (list_events with type/region/status filters, venue eager-load, count+page; get_event) + EventService (has_next math, ORM→schema mapping, booking-click log) + router mounted at /api/v1: GET /events, GET /events/{id}, POST /events/{id}/booking-click. Semantic error codes added (404→NOT_FOUND, 422→VALIDATION_ERROR) per frontend contract. Models reused from feat-101 (no migration). Verified: ruff clean, pytest 38 passed (service pagination/mapping/404 + endpoint routing/validation/error-envelope via ASGI), and LIVE against the real DB (3953 synced events): list total=3953 with correct pagination/has_next; filters type=exhibition(422)/performance(3531), status=ongoing(666), region=서울 partial(1670); detail returns full payload incl. venue lat/lng; 404→NOT_FOUND, bad-uuid→422; booking-click→202 + Redis counter incremented; last-page has_next=false; OpenAPI exposes all 3 endpoints."
     },
     {
       "id": "feat-103",
