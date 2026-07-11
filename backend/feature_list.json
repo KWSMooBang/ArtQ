@@ -37,8 +37,8 @@
       "name": "Curation API",
       "description": "Implement Curation/CurationItem models and GET /curations, GET /curations/{id} (F4)",
       "dependencies": ["feat-102"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Curation/CurationItem ORM models + Alembic migration 0002 (partial index on published_at, (curation_id,event_id) unique, cascade FKs) + schemas (CurationSummary/CurationDetail/CurationItemOut reusing EventListItem) + repository (published-only list with pagination, get_published with items→event→venue eager-load) + service + router mounted at /api/v1: GET /curations (paginated, published-only, newest first), GET /curations/{id} (detail with ordered events). Dev seed job (app/jobs/seed_curations.py) builds 3 rule-based curations from existing events (idempotent by title) — the production authoring path / AI auto-curation stays a future extension. Scope decision (2026-07-10): Event-based curations only; museum artwork APIs (Met/AIC/Harvard/etc.) deferred to a separate feature. Verified: ruff clean, pytest 53 passed (service mapping/pagination/404 + endpoint routing via ASGI), and LIVE against the real DB: seeded 3 curations (30 items), list total=3 newest-first, detail returns 10 ordered items with embedded EventListItem (venue/thumbnail), 404→NOT_FOUND for missing/draft, bad-uuid→422, drafts (published_at NULL) excluded from list and 404 on detail, migration 0002 downgrade/upgrade round-trip clean, OpenAPI exposes both endpoints."
     },
     {
       "id": "feat-105",

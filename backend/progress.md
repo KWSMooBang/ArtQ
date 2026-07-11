@@ -3,22 +3,21 @@
 ## Current State
 
 **Last Updated:** 2026-07-10
-**Active Feature:** feat-103 - Geo Search API (DONE)
-**Branch:** feat/backend/feat-103-geo-search (stacked on feat-102 → feat-101)
+**Active Feature:** feat-104 - Curation API (DONE)
+**Branch:** feat/backend/feat-104-curation-api (stacked on feat-103 → feat-102 → feat-101)
 
 ## Status
 
-### What's Done (feat-103)
+### What's Done (feat-104)
 
-- [x] **`GET /events/nearby`** (F3) with two mutually-exclusive modes:
-  - **radius**: `lat,lng,radius_km` → `ST_DWithin(Venue.geom, point::geography, radius_km*1000)`, ordered nearest-first by `ST_Distance`
-  - **bounds**: `sw_lat,sw_lng,ne_lat,ne_lng` → `ST_Intersects(Venue.geom, ST_MakeEnvelope(...)::geography)`
-  - plus `type`/`status` filters, `limit` cap (default 200, max 500)
-- [x] **No pagination** — map re-queries per viewport. Returns `NearbyEventsResponse{items,count,capped}`; `capped` computed by fetching `limit+1` and trimming.
-- [x] **`VenueSummary` gained `lat`/`lng`** so the shared `EventListItem` carries map-marker coordinates (list + map use one shape, per API_SPEC "reuse the list schema").
-- [x] **Route ordering**: `/nearby` declared before `/{event_id}` so it isn't parsed as a UUID path param.
-- [x] `repository.find_nearby` (geo query, venue eager-load, geom-not-null), `service.find_nearby` (mode validation → 400, capped), router with Query validation (`radius_km` gt=0, `limit` 1–500).
-- [x] **Tests** (+8 → 46 total): `test_events_geo.py` — mode selection/validation (400s), capped detection, and route-not-shadowed wiring.
+- [x] **Models** (`domain/curations/models.py`): `Curation` (title, description, cover_image, `published_at` nullable = draft, timestamps) + `CurationItem` (curation_id/event_id FKs cascade, `order`, note; unique `(curation_id, event_id)`). `Curation.items` relationship ordered by `order`.
+- [x] **Migration 0002** (`down_revision=0001`): `curations` + `curation_items`, partial index on `published_at WHERE NOT NULL`, unique + FK indexes. Reversible (round-trip verified live).
+- [x] **Schemas**: `CurationSummary` (list), `CurationDetail` + `CurationItemOut` (embeds the shared `EventListItem`), `CurationListResponse`.
+- [x] **Repository**: `list_published` (published-only, newest-first, paginated + count), `get_published` (items → event → venue eager-load, published-only).
+- [x] **Service**: maps ORM → schemas (reuses events' `_to_list_item`), `has_next`, 404 for missing/draft.
+- [x] **Router** mounted at `/api/v1`: `GET /curations`, `GET /curations/{id}`.
+- [x] **Dev seed** (`jobs/seed_curations.py`): builds 3 rule-based curations from existing events (ongoing exhibitions / ending-soon performances / upcoming performances), idempotent by title. Runnable via `python -m app.jobs.seed_curations`.
+- [x] **Tests** (+7 → 53 total): `test_curations.py` — service mapping/pagination/404 (fakes) + endpoint routing/validation.
 
 ### What's In Progress
 
@@ -26,40 +25,41 @@
 
 ### What's Next
 
-1. **feat-104** Curation API (Curation/CurationItem models + GET /curations, /curations/{id}) — depends on feat-102.
-2. **feat-105** AI Ask/Vision, **feat-106** Daily Pick — depend on feat-102.
-3. **feat-107** AWS infra/CI-CD — depends on feat-001.
+1. **feat-105** AI Ask/Vision API (mock provider + AIQueryLog + Redis rate limit) — depends on feat-102.
+2. **feat-106** Daily Pick batch + API — depends on feat-102.
+3. **feat-107** AWS infra/CI-CD is on a separate parallel branch (`feat/backend/feat-107-aws-infra`), based off feat-001 — independent of this events/curation stack.
 
 ## Blockers / Risks
 
-- [ ] **Only culture_portal venues have coordinates** (708 geo-capable events); KOPIS venues have null geom so they don't appear in map results until geocoded. A geocoding backfill (venue name/address → coords) would populate KOPIS venues — additive, no schema change.
-- [ ] `region` list filter remains a loose `ilike` (see feat-102 notes).
+- [ ] **No production curation-authoring path.** v1 has no auth/admin API, so curations are created via the dev seed or direct DB writes. Automated (AI) curation generation is a documented future extension (ARCHITECTURE.md), not built here.
+- [ ] **"Personalized" curation is not per-user in v1.** True personalization needs auth/favorites (out of v1 scope); current curations are rule/theme-based and shown to everyone. Revisit when auth lands.
+- [ ] Museum artwork APIs (Met/AIC/Harvard/MoMA/Cleveland/Whitney) were considered for feat-104 but deferred — see Decisions.
 
-## Decisions Made (feat-103)
+## Decisions Made (feat-104)
 
-- **Coordinates live on `VenueSummary`** (not a separate map schema) so list and map reuse `EventListItem` — matches API_SPEC "results reuse the same event schema as the list endpoint".
-- **Cap, don't paginate** the map endpoint — `capped` flag tells the client to cluster (frontend API_INTEGRATION.md caps ~200/viewport).
-- **`/nearby` before `/{event_id}`** in the router to avoid the UUID-path collision (regression-guarded by `test_nearby_route_not_shadowed_by_detail`).
-- **Mode validation in the service** (exactly one of radius/bounds; partial or both → 400 BAD_REQUEST).
+- **Event-based curations only for v1** (user decision, 2026-07-10). The goal is a curator for domestic+international **exhibitions/performances**, whose spine is the `Event` model. Museum **artwork** APIs are a different content type (individual objects, not exhibitions) and would need a separate `Artwork` model + polymorphic CurationItem — deferred to a future feature. Note: The Met/Cleveland expose only artworks (no exhibitions); AIC/Harvard/Whitney/MoMA have exhibition endpoints. Met/AIC/Cleveland need no key; Harvard needs a free key; MoMA needs OAuth2.
+- **Curation detail reuses `EventListItem`** so clients render events identically in lists, map, and curations (API_SPEC "reuse the list schema").
+- **Published-only + partial index.** Drafts (`published_at IS NULL`) are invisible to the public API; the list index is filtered to published rows.
+- **Seed is a dev utility, not production.** Kept out of any scheduler; clearly separate from the (future) authoring/auto-curation path.
 
-## Files Modified This Session (feat-103)
+## Files Modified This Session (feat-104)
 
-- `app/domain/events/schemas.py` — `lat`/`lng` on `VenueSummary`; new `NearbyEventsResponse`
-- `app/domain/events/repository.py` — `find_nearby` (PostGIS ST_DWithin / ST_Intersects)
-- `app/domain/events/service.py` — `find_nearby` (mode validation, capped)
-- `app/domain/events/router.py` — `/nearby` route (before `/{event_id}`)
-- `app/tests/test_events_geo.py` — new
-- `feature_list.json` — feat-103 → done
+- `app/domain/curations/{models,schemas,repository,service,router}.py` — new
+- `app/jobs/seed_curations.py` — new (dev seed)
+- `alembic/versions/0002_curations.py` — new; `alembic/env.py` — register curations models
+- `app/main.py` — mount curations router
+- `app/tests/test_curations.py` — new
+- `feature_list.json` — feat-104 → done
 
 ## Evidence of Completion
 
 - [x] Lint clean: `uv run ruff check .`
-- [x] Tests: `uv run pytest` → 46 passed
+- [x] Tests: `uv run pytest` → 53 passed
 - [x] Standard path: `./init.sh` → green
-- [x] **Live against real PostGIS (708 geo-capable events):** radius 2km @ 국립민속박물관 → 64 nearest-first with venue coords; radius 20km limit=3 → capped; bounds Seoul → 200 (cap) capped=true; bounds+type=exhibition → 123 all exhibition; nationwide+limit=5 → capped; no-mode/both-modes/partial-radius → 400 BAD_REQUEST; radius_km=-1 → 422; detail route still 200; OpenAPI lists /events/nearby.
+- [x] **Live against real DB:** migrated to 0002; seeded 3 curations (30 items); `GET /curations` → total=3 newest-first, has_next=false; detail → 10 ordered items with embedded EventListItem (venue/thumbnail); missing → 404 NOT_FOUND; bad-uuid → 422; **draft (published_at NULL) excluded from list and 404 on detail**; migration 0002 downgrade→upgrade round-trip clean; OpenAPI exposes both endpoints.
 
 ## Notes for Next Session
 
-- Run the API: `docker compose up -d db redis && uv run alembic upgrade head && uv run uvicorn app.main:app --reload`. db_data volume holds ~3953 events (708 with coordinates), so /events, /events/{id}, and /events/nearby all return real data. Swagger at `/docs`.
-- **Local running server caveat:** the docker `backend-app-1` container image was built at feat-102 and does NOT include feat-103. Rebuild (`docker compose build app && docker compose up -d app`) or use the uvicorn dev server to serve the latest code.
-- Git: PRs #1 (feat-101→main) and #2 (feat-102→feat-101) are open. feat-103 is stacked on feat-102; base its PR on the feat-102 branch, retargeting up the stack as each merges.
+- Run everything: `docker compose up -d db redis && uv run alembic upgrade head && uv run python -m app.jobs.seed_curations && uv run uvicorn app.main:app --reload`. db_data volume holds ~3953 events; seed creates 3 demo curations. Swagger at `/docs`.
+- The `order` column is a SQL keyword (auto-quoted by SQLAlchemy); keep that in mind if hand-writing SQL.
+- Branch topology: events stack is 101→102→103→104 (stacked PRs #1/#2/#3 open, #4 pending). feat-107 (AWS infra) is a separate branch off feat-001 — don't branch app features off it.
