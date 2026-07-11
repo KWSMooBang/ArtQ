@@ -13,8 +13,8 @@
       "name": "Event List Screen",
       "description": "Implement EventListScreen (F1): category/region/status filters, infinite scroll, pull-to-refresh, wired to GET /events",
       "dependencies": ["feat-001"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "data/domain/presentation layers under lib/features/events. data: freezed+json DTOs matching backend schemas.py (EventListItemDto/VenueSummaryDto/EventListResponseDto), retrofit EventsApi (GET /api/v1/events), EventsRepository mapping DioException→ApiException. domain: EventType/EventStatus enums (@JsonValue wire mapping + KR labels), EventFilter. presentation: Riverpod providers (eventFilterProvider Notifier, eventListProvider AsyncNotifier w/ pagination+loadMore, filter-change reload), EventListScreen with category/region/status filters, infinite scroll (ScrollController prefetch), pull-to-refresh (RefreshIndicator→ref.refresh), loading skeleton / empty(reset filters) / error(retry) states, EventCard→pushNamed(event-detail). Toolchain: capped retrofit <4.8.0 (generator 9.7.0 can't parse 4.9's DartMappable enum); silenced invalid_annotation_target + excluded generated files in analysis_options.yaml; init.sh now runs build_runner (generated *.g.dart/*.freezed.dart are git-ignored). Verified: ./init.sh from clean (deleted generated files) → codegen + 'No issues found' + 'All tests passed' (8 tests: pagination load/loadMore/filter-reload + screen render/empty/error + feat-001 boot/session)."
     },
     {
       "id": "feat-202",

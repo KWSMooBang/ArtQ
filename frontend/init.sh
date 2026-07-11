@@ -7,6 +7,14 @@ if [ -f "pubspec.yaml" ]; then
   echo "=== Installing dependencies (flutter pub get) ==="
   flutter pub get
 
+  # Generated sources (*.g.dart / *.freezed.dart from freezed / json_serializable /
+  # retrofit / riverpod) are git-ignored, so regenerate them on every checkout
+  # before analyze/test. Skipped automatically until build_runner is a dependency.
+  if grep -q "build_runner" pubspec.yaml; then
+    echo "=== Codegen (dart run build_runner build) ==="
+    dart run build_runner build --delete-conflicting-outputs
+  fi
+
   echo "=== Analyze (flutter analyze) ==="
   flutter analyze
 
