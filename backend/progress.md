@@ -2,22 +2,23 @@
 
 ## Current State
 
-**Last Updated:** 2026-07-08
-**Active Feature:** feat-101 - External Data Sync Pipeline (DONE)
-**Branch:** feat/backend/feat-101-external-data-sync
+**Last Updated:** 2026-07-10
+**Active Feature:** feat-103 - Geo Search API (DONE)
+**Branch:** feat/backend/feat-103-geo-search (stacked on feat-102 → feat-101)
 
 ## Status
 
-### What's Done
+### What's Done (feat-103)
 
-- [x] **Models** `app/domain/events/models.py`: `Venue`, `Event` (PostGIS geography geom, JSONB images/booking_links, `(source, source_id)` unique key, indexes on venue_id/status/type/dates). Introduced here because the sync upserts straight into the DB; feat-102 layers the read API on top.
-- [x] **Migration** `alembic/versions/0001_initial_events.py`: enables PostGIS, creates `event_type`/`event_status` enums (create_type=False + explicit create to avoid double CREATE TYPE), both tables, GIST index on geom. Reversible (downgrade/upgrade round-trip verified live).
-- [x] **Normalized schemas** `schemas.py` (`NormalizedEvent`/`NormalizedVenue`/`BookingLink`) + **status** `status.py` (`derive_status`, KST-anchored `today_kst`, 7-day ending-soon window).
-- [x] **Integrations** `integrations/base.py` (SourceClient/Mapper protocols), `kopis/` (XML client + mapper, performance type), `culture_portal/` (data.go.kr JSON client + mapper, exhibition type). Parsing split into pure `parse_list` staticmethods for network-free tests.
-- [x] **Repository** `repository.py`: venue find-or-create (normalized name+address match, ST_MakePoint geom), event upsert via `INSERT ... ON CONFLICT` with `xmax=0` insert-detection, bulk `refresh_statuses` (CASE cast to enum type).
-- [x] **Job** `jobs/sync_events.py`: `run_sync` orchestrates fetch→map→dedupe→upsert→status refresh; per-source failure isolation (rollback + continue), Redis metrics (`sync:last_success/last_count:<source>`), `build_specs_from_settings` skips keyless sources, `python -m app.jobs.sync_events` entrypoint.
-- [x] **Tests** (22 total): status, KOPIS parse/map, Culture Portal parse/map, sync-job orchestration (dedupe, failure isolation, metrics) with in-memory fakes.
-- [x] httpx moved from dev group to runtime deps (clients use it at runtime).
+- [x] **`GET /events/nearby`** (F3) with two mutually-exclusive modes:
+  - **radius**: `lat,lng,radius_km` → `ST_DWithin(Venue.geom, point::geography, radius_km*1000)`, ordered nearest-first by `ST_Distance`
+  - **bounds**: `sw_lat,sw_lng,ne_lat,ne_lng` → `ST_Intersects(Venue.geom, ST_MakeEnvelope(...)::geography)`
+  - plus `type`/`status` filters, `limit` cap (default 200, max 500)
+- [x] **No pagination** — map re-queries per viewport. Returns `NearbyEventsResponse{items,count,capped}`; `capped` computed by fetching `limit+1` and trimming.
+- [x] **`VenueSummary` gained `lat`/`lng`** so the shared `EventListItem` carries map-marker coordinates (list + map use one shape, per API_SPEC "reuse the list schema").
+- [x] **Route ordering**: `/nearby` declared before `/{event_id}` so it isn't parsed as a UUID path param.
+- [x] `repository.find_nearby` (geo query, venue eager-load, geom-not-null), `service.find_nearby` (mode validation → 400, capped), router with Query validation (`radius_km` gt=0, `limit` 1–500).
+- [x] **Tests** (+8 → 46 total): `test_events_geo.py` — mode selection/validation (400s), capped detection, and route-not-shadowed wiring.
 
 ### What's In Progress
 
@@ -25,49 +26,40 @@
 
 ### What's Next
 
-1. **feat-102** Events List/Detail API — Venue/Event models already exist; add schemas/repository queries/router/service + pagination/filtering.
-2. **feat-107** AWS Infra & CI/CD (also depends only on feat-001).
+1. **feat-104** Curation API (Curation/CurationItem models + GET /curations, /curations/{id}) — depends on feat-102.
+2. **feat-105** AI Ask/Vision, **feat-106** Daily Pick — depend on feat-102.
+3. **feat-107** AWS infra/CI-CD — depends on feat-001.
 
 ## Blockers / Risks
 
-- [x] ~~Real source schemas unverified~~ — RESOLVED. Keys issued; ran the sync live against both APIs (3953 events synced). KOPIS field names were correct as-built. Real-API quirks found + fixed (see Decisions).
-- [ ] **Culture Portal `period2` returns a fixed 10 records/page** (numOfRows ignored) → ~105 requests to pull all 1050. Fine for an hourly batch, but if a lighter-weight full pull is needed later, look for a bulk/other operation. Also: no description/price/booking-link/detail-URL fields on this endpoint (source_url stays null for culture_portal).
-- [ ] Venue matching is exact-normalized (name+address) only; fuzzy similarity + operator review queue deferred (noted in EXTERNAL_INTEGRATIONS.md). KOPIS venues have no coordinates (geom null); only culture_portal supplies gpsX/gpsY.
-- [ ] `postgis/postgis:16-3.4` is amd64-only; runs under emulation on Apple Silicon (harmless warning).
+- [ ] **Only culture_portal venues have coordinates** (708 geo-capable events); KOPIS venues have null geom so they don't appear in map results until geocoded. A geocoding backfill (venue name/address → coords) would populate KOPIS venues — additive, no schema change.
+- [ ] `region` list filter remains a loose `ilike` (see feat-102 notes).
 
-## Decisions Made
+## Decisions Made (feat-103)
 
-- **Event/Venue models live in feat-101, not feat-102**: the sync upserts into the DB, and feat-101 depends only on feat-001, so the models + first migration must land here. feat-102 builds query/API on top. (feature_list's feat-102 "includes Venue/Event models" wording predates this ordering.)
-- **Batch scheduling deferred to deployment (feat-107)**: shipped the job as a standalone `python -m app.jobs.sync_events` entrypoint (run-once), not wired into an in-process APScheduler in the web app — avoids the multi-task duplication caveat in DEPLOYMENT.md. EventBridge-triggered one-off ECS task is the intended production trigger.
-- **Sync metrics in Redis, not a DB table**: "minimal operational metrics" per the doc; lightweight keys, no schema.
-- **Insert-vs-update detection via `xmax=0`** in the ON CONFLICT RETURNING clause (needs `literal_column`, not `func.xmax()`).
-- **Real-API integration quirks (found by running live, keys issued 2026-07-08):**
-  - KOPIS 400s intermittently on deep pages under load → added `integrations/http.py::get_with_retry` (retry + backoff) and made paginators keep already-collected pages on a late-page failure (only a first-page failure is fatal).
-  - Culture Portal (data.go.kr B553457/cultureinfo `period2`) is **XML-only** — `_type=json` → HTTP 406. Client rewritten to parse XML.
-  - Its page param is **`PageNo` (capital P)**; the documented lowercase `pageNo` (and `cPage`/`page`) are silently ignored (every page returns the same first 10). It also ignores `numOfRows` and returns a fixed ~10/page, so pagination is driven by `<totalCount>` + empty-page.
-  - Culture Portal real fields: `seq,title,place,area,sigungu,startDate,endDate,thumbnail,gpsX(lng)/gpsY(lat),realmName`. Type derived from `realmName` (전시→exhibition else performance). No url/price/description on this endpoint.
+- **Coordinates live on `VenueSummary`** (not a separate map schema) so list and map reuse `EventListItem` — matches API_SPEC "results reuse the same event schema as the list endpoint".
+- **Cap, don't paginate** the map endpoint — `capped` flag tells the client to cluster (frontend API_INTEGRATION.md caps ~200/viewport).
+- **`/nearby` before `/{event_id}`** in the router to avoid the UUID-path collision (regression-guarded by `test_nearby_route_not_shadowed_by_detail`).
+- **Mode validation in the service** (exactly one of radius/bounds; partial or both → 400 BAD_REQUEST).
 
-## Files Modified This Session
+## Files Modified This Session (feat-103)
 
-- `pyproject.toml` — httpx → runtime deps
-- `alembic/env.py` — import events models; `alembic/versions/0001_initial_events.py` — new
-- `app/domain/events/{enums,schemas,status,models,repository}.py` — new
-- `app/integrations/base.py`, `app/integrations/http.py` (retry helper), `app/integrations/kopis/{client,mapper}.py`, `app/integrations/culture_portal/{client,mapper}.py` — new
-- `app/jobs/sync_events.py` — new
-- `app/tests/{test_status,test_kopis,test_culture_portal,test_sync_job}.py` — new
-- `feature_list.json` — feat-101 → done
+- `app/domain/events/schemas.py` — `lat`/`lng` on `VenueSummary`; new `NearbyEventsResponse`
+- `app/domain/events/repository.py` — `find_nearby` (PostGIS ST_DWithin / ST_Intersects)
+- `app/domain/events/service.py` — `find_nearby` (mode validation, capped)
+- `app/domain/events/router.py` — `/nearby` route (before `/{event_id}`)
+- `app/tests/test_events_geo.py` — new
+- `feature_list.json` — feat-103 → done
 
 ## Evidence of Completion
 
 - [x] Lint clean: `uv run ruff check .`
-- [x] Tests: `uv run pytest` → 22 passed
+- [x] Tests: `uv run pytest` → 46 passed
 - [x] Standard path: `./init.sh` → green
-- [x] Live migration: `alembic upgrade head` applied against docker PostGIS; reversible downgrade/upgrade round-trip
-- [x] Live sync path (synthetic): dedupe 5→4, created 4 / venues 3 (shared venue reused), all 4 statuses correct, geom populated, idempotent re-run, Redis metrics
-- [x] **Live sync against REAL APIs (keys issued):** 3953 events synced (kopis 2903 + culture_portal 1050), 1261 venues (435 with geom from real gpsX/gpsY), type/status distributions sane, **idempotent** (3rd run: 0 created / all updated), Redis metrics `sync:last_count:{kopis=2903,culture_portal=1050}` written
+- [x] **Live against real PostGIS (708 geo-capable events):** radius 2km @ 국립민속박물관 → 64 nearest-first with venue coords; radius 20km limit=3 → capped; bounds Seoul → 200 (cap) capped=true; bounds+type=exhibition → 123 all exhibition; nationwide+limit=5 → capped; no-mode/both-modes/partial-radius → 400 BAD_REQUEST; radius_km=-1 → 422; detail route still 200; OpenAPI lists /events/nearby.
 
 ## Notes for Next Session
 
-- Run the sync manually: `docker compose up -d db redis && uv run alembic upgrade head && uv run python -m app.jobs.sync_events`. Real KOPIS + Culture Portal keys are already in local `.env` (gitignored) and the sync pulls ~3953 events. Without keys, both sources are skipped with a warning.
-- feat-102 should reuse `Event`/`Venue` models and the geo GIST index; API response schemas are separate from the `Normalized*` ingestion DTOs.
-- Two live-only bugs were caught this session that unit fakes missed (xmax function vs system column; enum vs text comparison in status refresh) — keep exercising the real DB path when touching repository SQL.
+- Run the API: `docker compose up -d db redis && uv run alembic upgrade head && uv run uvicorn app.main:app --reload`. db_data volume holds ~3953 events (708 with coordinates), so /events, /events/{id}, and /events/nearby all return real data. Swagger at `/docs`.
+- **Local running server caveat:** the docker `backend-app-1` container image was built at feat-102 and does NOT include feat-103. Rebuild (`docker compose build app && docker compose up -d app`) or use the uvicorn dev server to serve the latest code.
+- Git: PRs #1 (feat-101→main) and #2 (feat-102→feat-101) are open. feat-103 is stacked on feat-102; base its PR on the feat-102 branch, retargeting up the stack as each merges.
