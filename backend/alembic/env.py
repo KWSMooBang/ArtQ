@@ -13,9 +13,7 @@ from sqlalchemy.pool import NullPool
 from alembic import context
 from app.core.config import settings
 from app.core.database import Base
-
-# Import model modules here so their tables register on Base.metadata, e.g.:
-# from app.domain.events import models  # noqa: F401
+from app.domain.events import models as _events_models  # noqa: F401  (register tables)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

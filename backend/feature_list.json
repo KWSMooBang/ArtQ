@@ -13,8 +13,8 @@
       "name": "External Data Sync Pipeline",
       "description": "Implement KOPIS/Culture Portal integration clients, normalization mappers, and the dedupe/upsert sync batch job (see docs/EXTERNAL_INTEGRATIONS.md)",
       "dependencies": ["feat-001"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Venue/Event ORM models + Alembic migration 0001 (PostGIS geom, event_type/event_status enums, (source,source_id) unique key, indexes); normalized schemas + KST-anchored status derivation; KOPIS (XML) and Culture Portal (data.go.kr JSON) clients with pure parse_list staticmethods + mappers; EventRepository (venue find-or-create with ST_MakePoint geom, ON CONFLICT upsert with xmax insert-detection, bulk status refresh via casted CASE); sync_events job (fetch→map→dedupe→upsert→status refresh) with per-source failure isolation, Redis metrics, and a `python -m app.jobs.sync_events` entrypoint that skips sources lacking API keys. Verified: `uv run ruff check .` clean, `uv run pytest` 23 passed, and a LIVE end-to-end run against the REAL KOPIS + Culture Portal APIs (keys issued): synced 3953 events (kopis 2903 performances + culture_portal 1050 exhibitions/performances), 1261 venues (435 with PostGIS geom from culture_portal gpsX/gpsY), statuses derived, fully idempotent on re-run (0 created / all updated), Redis metrics written; alembic upgrade/downgrade round-trip clean. Real-API quirks found and fixed: (1) KOPIS 400s intermittently on deep pages → resilient pagination keeps collected pages instead of failing the source; (2) Culture Portal is XML-only (JSON→406) → switched client to XML parsing; (3) its page param is `PageNo` (capital) — documented `pageNo` is silently ignored — and it returns a fixed 10/page ignoring numOfRows, so pagination is driven by totalCount. KOPIS field names verified correct as-built."
     },
     {
       "id": "feat-102",
