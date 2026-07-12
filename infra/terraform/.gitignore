@@ -1,0 +1,14 @@
+# Local state holds the generated RDS password in plaintext. Never commit it.
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+
+# Normally you would commit this. It stays ignored until someone runs a real
+# `terraform init`: a lock file written by OpenTofu pins providers to
+# registry.opentofu.org, which is wrong for the Terraform this project chose.
+.terraform.lock.hcl
+
+# Real values; commit terraform.tfvars.example instead.
+*.tfvars
+!*.tfvars.example

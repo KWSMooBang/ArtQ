@@ -1,0 +1,139 @@
+name: backend-deploy
+
+# Requires the repository variable AWS_DEPLOY_ROLE_ARN, which Terraform emits as
+# the `github_deploy_role_arn` output. The role's trust policy only accepts
+# refs/heads/main, so this workflow cannot be made to deploy from a branch.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+env:
+  AWS_REGION: ap-northeast-2
+  CLUSTER: artq-prod
+  SERVICE: artq-prod-backend
+  TASK_FAMILY: artq-prod-backend
+  CONTAINER: app
+  ECR_REPOSITORY: artq-prod-backend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # The Fargate tasks run on Graviton (runtime_platform.cpu_architecture =
+      # ARM64 in infra/terraform/ecs.tf), so the image must be linux/arm64.
+      # QEMU emulation keeps this on the standard x86 runner; swap to an
+      # `ubuntu-24.04-arm` runner if the build gets slow enough to care.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Take the live task definition, swap in the new image, register a revision.
+      # Everything else (secrets, env, roles, ARM64 platform) is inherited, so
+      # Terraform stays the source of truth for the task's shape.
+      - name: Register task definition revision
+        id: taskdef
+        run: |
+          set -euo pipefail
+          IMAGE="${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_FAMILY" \
+            --query 'taskDefinition' --output json > current.json
+
+          jq --arg img "$IMAGE" --arg name "$CONTAINER" '
+            .containerDefinitions |= map(if .name == $name then .image = $img else . end)
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy)
+          ' current.json > next.json
+
+          ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://next.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+          echo "Registered $ARN"
+
+      # Schema changes land before the new revision starts serving traffic.
+      - name: Run migrations
+        run: |
+          set -euo pipefail
+          SUBNETS=$(aws ec2 describe-subnets \
+            --filters "Name=tag:Name,Values=${CLUSTER}-public-*" \
+            --query 'Subnets[].SubnetId' --output text | tr '\t' ',')
+          SG=$(aws ec2 describe-security-groups \
+            --filters "Name=group-name,Values=${CLUSTER}-ecs" \
+            --query 'SecurityGroups[0].GroupId' --output text)
+
+          # assignPublicIp=ENABLED because there is no NAT Gateway; the task pulls
+          # from ECR and reads Secrets Manager over the internet gateway.
+          TASK=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "${{ steps.taskdef.outputs.arn }}" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=ENABLED}" \
+            --overrides '{"containerOverrides":[{"name":"'"$CONTAINER"'","command":["uv","run","alembic","upgrade","head"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          echo "Migration task: $TASK"
+
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+
+          EXIT=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" \
+            --query 'tasks[0].containers[0].exitCode' --output text)
+          REASON=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" \
+            --query 'tasks[0].stoppedReason' --output text)
+
+          if [ "$EXIT" != "0" ]; then
+            echo "::error::Migration failed (exit=$EXIT, reason=$REASON)"
+            STREAM="app/${CONTAINER}/${TASK##*/}"
+            aws logs get-log-events \
+              --log-group-name "/ecs/${TASK_FAMILY}" \
+              --log-stream-name "$STREAM" \
+              --query 'events[].message' --output text || true
+            exit 1
+          fi
+          echo "Migrations applied."
+
+      - name: Deploy service
+        run: |
+          set -euo pipefail
+          aws ecs update-service \
+            --cluster "$CLUSTER" \
+            --service "$SERVICE" \
+            --task-definition "${{ steps.taskdef.outputs.arn }}" \
+            --query 'service.deployments[0].id' --output text
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          echo "Service stable on ${{ steps.taskdef.outputs.arn }}"

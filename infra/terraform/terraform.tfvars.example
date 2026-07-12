@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars and adjust. Every value here has a working default in
+# variables.tf; this file exists to show the knobs that actually matter.
+
+# aws_region        = "ap-northeast-2"
+# github_repository = "KWSMooBang/ArtQ"
+
+# Park the stack between work sessions without destroying it. Compute stops
+# billing; the ALB, Redis node, and EBS volume keep charging (~$39/mo).
+# desired_count = 0
+
+# Once a domain and an ACM certificate exist, set this to add an HTTPS listener
+# and redirect :80 to :443.
+# acm_certificate_arn = "arn:aws:acm:ap-northeast-2:...:certificate/..."
+
+# While the API has no users, keep the ALB closed to everyone but you.
+# alb_ingress_cidrs = ["203.0.113.4/32"]
+
+# Before real traffic: survive an AZ failure. Roughly +$19/mo.
+# db_multi_az            = true
+# db_deletion_protection = true
+# db_skip_final_snapshot = false
