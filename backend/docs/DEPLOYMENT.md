@@ -165,14 +165,18 @@ Operational runbook — bootstrap ordering, parking the stack, filling in secret
 
 ## Status
 
-Terraform and the CI/CD workflows are written but **have never been applied**. The
-Fargate task definition, the `jq` rewrite in the deploy workflow, and the container
-health check (both the healthy and the degraded path) have been exercised locally;
-everything that needs a live AWS account has not.
+**Applied and live** in account `767397691001` (`ap-northeast-2`) on 2026-07-12.
+51 resources created; the service runs one Fargate task; `GET /health` returns
+200 (DB + Redis reachable) and `GET /api/v1/events` returns 200 through the ALB
+at `http://artq-prod-alb-185978446.ap-northeast-2.elb.amazonaws.com`. Alembic
+migrations `0001`/`0002` applied (PostGIS extension created by `0001`). The
+`AWS_DEPLOY_ROLE_ARN` repo variable is set, so merges to `main` under `backend/**`
+auto-deploy.
 
-Settled since the first draft: single environment (`prod`), no staging for v1;
-S3 lifecycle expiry of 30 days for AI-uploaded images. Still open:
+Settled: single environment (`prod`), no staging for v1; S3 lifecycle expiry of
+30 days for AI-uploaded images. Still open:
 
-- Domain name and ACM certificate for the ALB — until then it serves plain HTTP on its own DNS name, and `alb_ingress_cidrs` should be narrowed to your own IP
+- **`alb_ingress_cidrs` is still `0.0.0.0/0`** — the API is unauthenticated, so narrow this to your own IP before feat-101's real API keys land (an open endpoint that calls paid external/AI APIs is a cost-abuse surface)
+- Domain name and ACM certificate for the ALB — until then it serves plain HTTP on its own DNS name
 - Batch job scheduling (see the caveat above) — neither job exists yet (feat-101)
 - CloudWatch alarms, and a `terraform plan` workflow gated on `infra/**`

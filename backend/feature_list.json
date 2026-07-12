@@ -12,7 +12,9 @@
       "id": "feat-101",
       "name": "External Data Sync Pipeline",
       "description": "Implement KOPIS/Culture Portal integration clients, normalization mappers, and the dedupe/upsert sync batch job (see docs/EXTERNAL_INTEGRATIONS.md)",
-      "dependencies": ["feat-001"],
+      "dependencies": [
+        "feat-001"
+      ],
       "status": "done",
       "evidence": "Venue/Event ORM models + Alembic migration 0001 (PostGIS geom, event_type/event_status enums, (source,source_id) unique key, indexes); normalized schemas + KST-anchored status derivation; KOPIS (XML) and Culture Portal (data.go.kr JSON) clients with pure parse_list staticmethods + mappers; EventRepository (venue find-or-create with ST_MakePoint geom, ON CONFLICT upsert with xmax insert-detection, bulk status refresh via casted CASE); sync_events job (fetch→map→dedupe→upsert→status refresh) with per-source failure isolation, Redis metrics, and a `python -m app.jobs.sync_events` entrypoint that skips sources lacking API keys. Verified: `uv run ruff check .` clean, `uv run pytest` 23 passed, and a LIVE end-to-end run against the REAL KOPIS + Culture Portal APIs (keys issued): synced 3953 events (kopis 2903 performances + culture_portal 1050 exhibitions/performances), 1261 venues (435 with PostGIS geom from culture_portal gpsX/gpsY), statuses derived, fully idempotent on re-run (0 created / all updated), Redis metrics written; alembic upgrade/downgrade round-trip clean. Real-API quirks found and fixed: (1) KOPIS 400s intermittently on deep pages → resilient pagination keeps collected pages instead of failing the source; (2) Culture Portal is XML-only (JSON→406) → switched client to XML parsing; (3) its page param is `PageNo` (capital) — documented `pageNo` is silently ignored — and it returns a fixed 10/page ignoring numOfRows, so pagination is driven by totalCount. KOPIS field names verified correct as-built."
     },
@@ -20,7 +22,9 @@
       "id": "feat-102",
       "name": "Events List/Detail API",
       "description": "Implement GET /events, GET /events/{id} (F1, F2). Includes Venue/Event models, filtering, and pagination",
-      "dependencies": ["feat-101"],
+      "dependencies": [
+        "feat-101"
+      ],
       "status": "done",
       "evidence": "API response schemas (EventListItem/EventOut/VenueOut/EventListResponse) + repository read queries (list_events with type/region/status filters, venue eager-load, count+page; get_event) + EventService (has_next math, ORM→schema mapping, booking-click log) + router mounted at /api/v1: GET /events, GET /events/{id}, POST /events/{id}/booking-click. Semantic error codes added (404→NOT_FOUND, 422→VALIDATION_ERROR) per frontend contract. Models reused from feat-101 (no migration). Verified: ruff clean, pytest 38 passed (service pagination/mapping/404 + endpoint routing/validation/error-envelope via ASGI), and LIVE against the real DB (3953 synced events): list total=3953 with correct pagination/has_next; filters type=exhibition(422)/performance(3531), status=ongoing(666), region=서울 partial(1670); detail returns full payload incl. venue lat/lng; 404→NOT_FOUND, bad-uuid→422; booking-click→202 + Redis counter incremented; last-page has_next=false; OpenAPI exposes all 3 endpoints."
     },
@@ -28,7 +32,9 @@
       "id": "feat-103",
       "name": "Geo Search API",
       "description": "Implement GET /events/nearby (F3). PostGIS-based bounds/radius query",
-      "dependencies": ["feat-102"],
+      "dependencies": [
+        "feat-102"
+      ],
       "status": "done",
       "evidence": "GET /events/nearby with two mutually-exclusive modes: radius (lat,lng,radius_km via ST_DWithin on geography, nearest-first by ST_Distance) and bounds (sw/ne via ST_MakeEnvelope+ST_Intersects), plus type/status filters. No pagination (map re-queries per viewport) — returns NearbyEventsResponse{items,count,capped} with a limit cap (default 200, max 500); capped detected by fetching limit+1. Added lat/lng to VenueSummary so the same EventListItem shape carries map-marker coords. Route declared before /{event_id} so 'nearby' isn't parsed as a UUID. Reuses feat-101/102 models + GIST index (no migration). Verified: ruff clean, pytest 46 passed (mode validation, capped, routing-not-shadowed), and LIVE against real PostGIS (708 geo-capable events): radius 2km around 국립민속박물관→64 nearest-first with coords; bounds Seoul→200 capped; bounds+type=exhibition→123 all exhibition; no-mode/both-modes/partial→400 BAD_REQUEST; radius_km<=0→422; detail route still 200; OpenAPI lists /events/nearby."
     },
@@ -36,7 +42,9 @@
       "id": "feat-104",
       "name": "Curation API",
       "description": "Implement Curation/CurationItem models and GET /curations, GET /curations/{id} (F4)",
-      "dependencies": ["feat-102"],
+      "dependencies": [
+        "feat-102"
+      ],
       "status": "done",
       "evidence": "Curation/CurationItem ORM models + Alembic migration 0002 (partial index on published_at, (curation_id,event_id) unique, cascade FKs) + schemas (CurationSummary/CurationDetail/CurationItemOut reusing EventListItem) + repository (published-only list with pagination, get_published with items→event→venue eager-load) + service + router mounted at /api/v1: GET /curations (paginated, published-only, newest first), GET /curations/{id} (detail with ordered events). Dev seed job (app/jobs/seed_curations.py) builds 3 rule-based curations from existing events (idempotent by title) — the production authoring path / AI auto-curation stays a future extension. Scope decision (2026-07-10): Event-based curations only; museum artwork APIs (Met/AIC/Harvard/etc.) deferred to a separate feature. Verified: ruff clean, pytest 53 passed (service mapping/pagination/404 + endpoint routing via ASGI), and LIVE against the real DB: seeded 3 curations (30 items), list total=3 newest-first, detail returns 10 ordered items with embedded EventListItem (venue/thumbnail), 404→NOT_FOUND for missing/draft, bad-uuid→422, drafts (published_at NULL) excluded from list and 404 on detail, migration 0002 downgrade/upgrade round-trip clean, OpenAPI exposes both endpoints."
     },
@@ -44,7 +52,9 @@
       "id": "feat-105",
       "name": "AI Ask/Vision API",
       "description": "Implement the AIProvider abstract interface plus a mock provider, POST /ai/ask, POST /ai/vision (F5). Includes AIQueryLog storage and a Redis-backed rate limit per session_id/IP (see docs/API_SPEC.md#rate-limiting)",
-      "dependencies": ["feat-102"],
+      "dependencies": [
+        "feat-102"
+      ],
       "status": "not-started",
       "evidence": ""
     },
@@ -52,7 +62,9 @@
       "id": "feat-106",
       "name": "Daily Pick Batch/API",
       "description": "Implement the daily today's-pick selection batch job (pick_daily) and GET /daily-pick with Redis caching (F6)",
-      "dependencies": ["feat-102"],
+      "dependencies": [
+        "feat-102"
+      ],
       "status": "not-started",
       "evidence": ""
     },
@@ -60,9 +72,11 @@
       "id": "feat-107",
       "name": "AWS Infrastructure & CI/CD",
       "description": "Provision AWS infra with Terraform (VPC, ECS Fargate, RDS PostgreSQL/PostGIS, ElastiCache Redis, ECR, ALB wired to GET /health) and set up GitHub Actions for test/build/deploy, including running Alembic migrations against RDS as part of the deploy step. See docs/DEPLOYMENT.md, including the batch-job duplication caveat",
-      "dependencies": ["feat-001"],
-      "status": "in-progress",
-      "evidence": "Terraform authored in infra/terraform/ (VPC without NAT, ALB, ECS Fargate ARM64 service, RDS PostgreSQL 16 Single-AZ, ElastiCache Redis, ECR, S3, Secrets Manager, GitHub OIDC deploy role) plus .github/workflows/backend-ci.yml and backend-deploy.yml (build linux/arm64 -> push ECR -> re-register task def -> alembic upgrade head as a one-off ECS task -> update service). Verified without an AWS account: `tofu validate` clean and `tofu fmt` clean; the deploy workflow's jq task-definition rewrite tested against a realistic describe-task-definition payload (image swapped, read-only fields stripped, runtimePlatform/roles preserved); the image builds natively as linux/arm64 and the exact ECS container healthCheck command exits 0 against a healthy /health (200) and 1 against a degraded one (503, Redis stopped). NOT YET APPLIED — no AWS resources exist. Remaining: terraform apply per infra/terraform/README.md bootstrap ordering, ACM certificate + HTTPS listener, EventBridge-scheduled batch tasks (blocked on feat-101), CloudWatch alarms, terraform plan workflow."
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "done",
+      "evidence": "Terraform applied to account 767397691001 (ap-northeast-2), 51 resources: VPC (no NAT, tasks in public subnets), ALB, ECS Fargate ARM64 service, RDS PostgreSQL 16 Single-AZ, ElastiCache Redis, ECR, S3, Secrets Manager, GitHub OIDC deploy role. First image built (linux/arm64) and pushed to ECR; alembic 0001/0002 applied via one-off ECS task (PostGIS extension created); service scaled to 1 and stable. Verified live through the ALB: GET /health -> 200 {database:true,redis:true}, GET /api/v1/events -> 200. AWS_DEPLOY_ROLE_ARN repo variable set for CI auto-deploy on merge to main. Open follow-ups: restrict alb_ingress_cidrs from 0.0.0.0/0, ACM/HTTPS, EventBridge batch scheduling, CloudWatch alarms."
     }
   ]
 }
