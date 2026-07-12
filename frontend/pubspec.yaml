@@ -38,7 +38,11 @@ dependencies:
   riverpod_annotation: ^2.6.1
   go_router: ^14.6.2
   dio: ^5.7.0
-  retrofit: ^4.4.2
+  # Capped below 4.9.0: retrofit 4.9 added Parser.DartMappable, which the pinned
+  # retrofit_generator 9.7.0 does not handle (its build script fails to compile).
+  # Moving the generator to 10.x instead would pull source_gen 4.x, forcing a
+  # freezed 2->3 major upgrade (and Dart 3.9 for the newest). Revisit together.
+  retrofit: '>=4.4.2 <4.9.0'
   freezed_annotation: ^2.4.4
   json_annotation: ^4.9.0
   shared_preferences: ^2.5.3

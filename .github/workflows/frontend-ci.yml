@@ -1,0 +1,55 @@
+name: frontend-ci
+
+# CI only. Release builds and store uploads are handled by Codemagic, not here
+# (see frontend/docs/DEPLOYMENT.md), so there is no deploy job.
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # stable currently ships Dart >= 3.8, which satisfies the pubspec's
+      # `sdk: ^3.8.1`. Pin flutter-version here if a specific build is needed.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Runs before codegen on purpose: the generated *.g.dart / *.freezed.dart
+      # files are not committed, so at this point only hand-written source exists
+      # and the check never trips over generator output formatting.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      # retrofit, freezed, riverpod_generator and json_serializable outputs are
+      # gitignored, so analyze and test would fail on missing parts without this.
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
