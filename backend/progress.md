@@ -3,83 +3,63 @@
 ## Current State
 
 **Last Updated:** 2026-07-10
-**Active Feature:** feat-107 - AWS Infrastructure & CI/CD (IN PROGRESS — written, never applied)
+**Active Feature:** feat-104 - Curation API (DONE)
+**Branch:** feat/backend/feat-104-curation-api (stacked on feat-103 → feat-102 → feat-101)
 
 ## Status
 
-### What's Done
+### What's Done (feat-104)
 
-- [x] feat-001 Project Setup — see "Previously" below
-- [x] `infra/terraform/`: VPC (no NAT), ALB, ECS Fargate ARM64 service, RDS PostgreSQL 16 (Single-AZ), ElastiCache Redis, ECR, S3 upload bucket, Secrets Manager, GitHub OIDC deploy role
-- [x] `infra/terraform/README.md`: cost breakdown, bootstrap ordering, how to park/destroy the stack, secret population
-- [x] `.github/workflows/backend-ci.yml`: ruff + pytest on PR
-- [x] `.github/workflows/backend-deploy.yml`: build `linux/arm64` → push ECR → re-register task def → `alembic upgrade head` as a one-off ECS task → update service
-- [x] `docs/DEPLOYMENT.md` rewritten to match what was actually built (cost, no-NAT rationale, Graviton, status section)
+- [x] **Models** (`domain/curations/models.py`): `Curation` (title, description, cover_image, `published_at` nullable = draft, timestamps) + `CurationItem` (curation_id/event_id FKs cascade, `order`, note; unique `(curation_id, event_id)`). `Curation.items` relationship ordered by `order`.
+- [x] **Migration 0002** (`down_revision=0001`): `curations` + `curation_items`, partial index on `published_at WHERE NOT NULL`, unique + FK indexes. Reversible (round-trip verified live).
+- [x] **Schemas**: `CurationSummary` (list), `CurationDetail` + `CurationItemOut` (embeds the shared `EventListItem`), `CurationListResponse`.
+- [x] **Repository**: `list_published` (published-only, newest-first, paginated + count), `get_published` (items → event → venue eager-load, published-only).
+- [x] **Service**: maps ORM → schemas (reuses events' `_to_list_item`), `has_next`, 404 for missing/draft.
+- [x] **Router** mounted at `/api/v1`: `GET /curations`, `GET /curations/{id}`.
+- [x] **Dev seed** (`jobs/seed_curations.py`): builds 3 rule-based curations from existing events (ongoing exhibitions / ending-soon performances / upcoming performances), idempotent by title. Runnable via `python -m app.jobs.seed_curations`.
+- [x] **Tests** (+7 → 53 total): `test_curations.py` — service mapping/pagination/404 (fakes) + endpoint routing/validation.
 
 ### What's In Progress
 
-- **Nothing has been applied.** No AWS resources exist. `terraform apply` is deliberately deferred until feat-102 gives the API something to serve — idling the full stack while waiting on KOPIS/Culture Portal keys would burn ~$75/mo of the $900 credit for a `/health` endpoint.
+- (none) — feature complete
 
 ### What's Next
 
-1. **feat-101** External Data Sync Pipeline — blocked on KOPIS/Culture Portal API keys
-2. `terraform apply` per `infra/terraform/README.md` once there is an API worth hosting
+1. **feat-105** AI Ask/Vision API (mock provider + AIQueryLog + Redis rate limit) — depends on feat-102.
+2. **feat-106** Daily Pick batch + API — depends on feat-102.
+3. **feat-107** AWS infra/CI-CD is on a separate parallel branch (`feat/backend/feat-107-aws-infra`), based off feat-001 — independent of this events/curation stack.
 
 ## Blockers / Risks
 
-- [ ] KOPIS / Culture Portal API keys not issued. feat-101 blocks feat-102–feat-106.
-- [ ] AWS credit expiry unverified. Check Billing → Credits; post-2025-07-15 free-plan credits expire 12 months after signup, which would cap the ~12-month runway.
-- [ ] `postgis/postgis:16-3.4` is amd64-only; on Apple Silicon it runs under emulation (works, slower first boot). Harmless compose warning.
-- [ ] Terraform state holds the generated RDS password in plaintext. Gitignored, but move to an encrypted S3 backend before anyone else applies.
+- [ ] **No production curation-authoring path.** v1 has no auth/admin API, so curations are created via the dev seed or direct DB writes. Automated (AI) curation generation is a documented future extension (ARCHITECTURE.md), not built here.
+- [ ] **"Personalized" curation is not per-user in v1.** True personalization needs auth/favorites (out of v1 scope); current curations are rule/theme-based and shown to everyone. Revisit when auth lands.
+- [ ] Museum artwork APIs (Met/AIC/Harvard/MoMA/Cleveland/Whitney) were considered for feat-104 but deferred — see Decisions.
 
-## Decisions Made
+## Decisions Made (feat-104)
 
-- **No NAT Gateway.** $0.059/hr per gateway in `ap-northeast-2` ($43/mo at zero traffic) against $0.005/hr for a public IP. Tasks run in public subnets; inbound is still ALB-only via security group. VPC interface endpoints ($0.013/hr each) approach NAT parity and cannot carry the KOPIS/Culture Portal egress anyway.
-- **Graviton (ARM64) Fargate.** $0.03725/vCPU-hr vs $0.04656 on x86. CI builds `linux/arm64`.
-- **Single-AZ RDS, one Fargate task, one Redis node** for now — $75/mo, ~12 months on $900. `db_multi_az` and `desired_count` are the variables to flip before launch.
-- **Flat root Terraform module, not `modules/` + `envs/`.** One environment; `${project}-${env}-*` naming means a second environment is a copied tfvars and a separate state key.
-- **Terraform is applied from a workstation, not CI.** A CI role able to apply this stack needs near-admin rights, and minting it from inside the stack it administers is a bootstrap knot. CI only deploys the app.
-- **Container health check probes with stdlib `urllib`, not `curl`** — the image has no curl. `urlopen` raises on the 503 `/health` returns when a dependency is down, which is exactly the signal ECS needs.
-- **Secrets: `DATABASE_URL` is Terraform-managed; the three API keys are created as `placeholder` and then `ignore_changes`d** so hand-populating them survives the next apply. `recovery_window_in_days = 0` so `destroy` really destroys.
+- **Event-based curations only for v1** (user decision, 2026-07-10). The goal is a curator for domestic+international **exhibitions/performances**, whose spine is the `Event` model. Museum **artwork** APIs are a different content type (individual objects, not exhibitions) and would need a separate `Artwork` model + polymorphic CurationItem — deferred to a future feature. Note: The Met/Cleveland expose only artworks (no exhibitions); AIC/Harvard/Whitney/MoMA have exhibition endpoints. Met/AIC/Cleveland need no key; Harvard needs a free key; MoMA needs OAuth2.
+- **Curation detail reuses `EventListItem`** so clients render events identically in lists, map, and curations (API_SPEC "reuse the list schema").
+- **Published-only + partial index.** Drafts (`published_at IS NULL`) are invisible to the public API; the list index is filtered to published rows.
+- **Seed is a dev utility, not production.** Kept out of any scheduler; clearly separate from the (future) authoring/auto-curation path.
 
-## Files Modified This Session
+## Files Modified This Session (feat-104)
 
-- `infra/terraform/{versions,providers,variables,network,security_groups,ecr,rds,elasticache,s3,secrets,iam,alb,ecs,github_oidc,outputs}.tf` — new
-- `infra/terraform/{README.md,.gitignore,terraform.tfvars.example}` — new
-- `.github/workflows/{backend-ci,backend-deploy}.yml` — new
-- `backend/docs/DEPLOYMENT.md` — rewritten to match the implementation
-- `backend/feature_list.json` — feat-107 → in-progress + evidence
+- `app/domain/curations/{models,schemas,repository,service,router}.py` — new
+- `app/jobs/seed_curations.py` — new (dev seed)
+- `alembic/versions/0002_curations.py` — new; `alembic/env.py` — register curations models
+- `app/main.py` — mount curations router
+- `app/tests/test_curations.py` — new
+- `feature_list.json` — feat-104 → done
 
 ## Evidence of Completion
 
-Everything verifiable without an AWS account was verified; everything else is explicitly untested.
-
-- [x] `tofu validate` → "Success! The configuration is valid."; `tofu fmt -check -recursive` clean
-- [x] Deploy workflow's `jq` task-definition rewrite tested against a realistic `describe-task-definition` payload: image swapped, read-only fields (`taskDefinitionArn`, `revision`, `status`, `requiresAttributes`, `compatibilities`, `registeredAt`, `registeredBy`) stripped, `runtimePlatform`/`cpu`/`memory`/roles preserved
-- [x] `docker compose up --build` → image inspects as `linux/arm64` (matches the task definition's `runtime_platform`)
-- [x] Exact ECS container healthCheck command → exit 0 against `/health` 200; exit 1 against `/health` 503 with Redis stopped
-- [x] IAM: `ecs:cluster` condition removed from `DescribeServices`/`UpdateService` (AWS denies the call outright — that key is unsupported there) and replaced with service-ARN scoping
-- [ ] **Not verified:** `terraform plan`/`apply`, ALB health checks against a live target, the OIDC trust policy, the migration `run-task`, ECR push
+- [x] Lint clean: `uv run ruff check .`
+- [x] Tests: `uv run pytest` → 53 passed
+- [x] Standard path: `./init.sh` → green
+- [x] **Live against real DB:** migrated to 0002; seeded 3 curations (30 items); `GET /curations` → total=3 newest-first, has_next=false; detail → 10 ordered items with embedded EventListItem (venue/thumbnail); missing → 404 NOT_FOUND; bad-uuid → 422; **draft (published_at NULL) excluded from list and 404 on detail**; migration 0002 downgrade→upgrade round-trip clean; OpenAPI exposes both endpoints.
 
 ## Notes for Next Session
 
-- First apply is order-dependent: `tofu apply -var 'desired_count=0'` → push an image → run the migration task → scale to 1. The task definition points at `:latest` in an empty repository, so a service created with `desired_count = 1` will flap. Full runbook in `infra/terraform/README.md`.
-- The first migration must `CREATE EXTENSION postgis` itself. Compose does it via an init script locally; RDS has no equivalent hook.
-- `desired_count` is in the service's `ignore_changes`, so scale it with `aws ecs update-service`, not Terraform.
-- Set the `AWS_DEPLOY_ROLE_ARN` repository variable in GitHub from the `github_deploy_role_arn` output before the deploy workflow can run.
-
-## Previously
-
-### feat-001 Project Setup (done, 2026-07-08)
-
-- `pyproject.toml` (uv, Python 3.12), ruff + pytest config, dev deps
-- `app/core/`: `config.py` (pydantic-settings ← env), `database.py` (async SQLAlchemy engine/session + `Base`), `cache.py` (async Redis client), `errors.py` (standardized `{error:{code,message}}` envelope)
-- `app/main.py`: FastAPI app, lifespan (disposes engine + Redis), CORS, exception handlers, unprefixed health router mounted
-- `GET /health`: DB + Redis liveness → 200 healthy / 503 degraded (unprefixed, ALB target-group path)
-- Directory skeleton per ARCHITECTURE.md: `domain/{events,curations,ai/provider,daily_pick,geo}`, `integrations/{kopis,culture_portal}`, `jobs`
-- Async Alembic setup (`alembic.ini`, `alembic/env.py` reading `settings.database_url`, `script.py.mako`, empty `versions/`)
-- `docker-compose.yml` (postgis/postgis:16-3.4 + PostGIS init script, redis:7, app), `Dockerfile` (uv), `.dockerignore`
-- Tests: `app/tests/test_health.py`, `conftest.py` with fake DB/Redis dependency overrides
-- Decisions: health returns 503 when a dependency is down (ALB target group check); GeoAlchemy2 added early for F3; ruff B008 ignored for FastAPI `Depends()`; `Settings` has working local defaults so tests run without `.env`
-- Verified: `uv run pytest` → 2 passed; `uv run ruff check .` clean; `./init.sh` green; live `docker compose up` → `GET /health` 200 against real Postgres+PostGIS and Redis
-- No migrations exist yet — the first lands with feat-102 (Event/Venue models)
+- Run everything: `docker compose up -d db redis && uv run alembic upgrade head && uv run python -m app.jobs.seed_curations && uv run uvicorn app.main:app --reload`. db_data volume holds ~3953 events; seed creates 3 demo curations. Swagger at `/docs`.
+- The `order` column is a SQL keyword (auto-quoted by SQLAlchemy); keep that in mind if hand-writing SQL.
+- Branch topology: events stack is 101→102→103→104 (stacked PRs #1/#2/#3 open, #4 pending). feat-107 (AWS infra) is a separate branch off feat-001 — don't branch app features off it.
