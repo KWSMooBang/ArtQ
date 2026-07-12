@@ -111,7 +111,11 @@ access keys. The role's trust policy accepts only `refs/heads/main`. Terraform
 emits its ARN as `github_deploy_role_arn`; set that as the `AWS_DEPLOY_ROLE_ARN`
 repository variable.
 
-- `.github/workflows/backend-ci.yml` — on pull request: `uv run ruff check .` and `uv run pytest`. No service containers: `conftest.py` fakes the DB and Redis dependencies.
+Test/lint CI (`.github/workflows/backend-ci.yml` — `ruff check` + `pytest` on
+PRs touching `backend/**`) lives on `main` independently of this branch, so it
+runs on every backend PR without waiting for the infra to land. Only the deploy
+half depends on the infra and ships here:
+
 - `.github/workflows/backend-deploy.yml` — on merge to `main`:
   1. Build a `linux/arm64` image, tag with the git SHA, push to ECR
   2. Re-register the live task definition with only the image swapped, so Terraform stays the source of truth for the task's shape
